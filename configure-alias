@@ -20,6 +20,7 @@ set +o errexit # disable exit on non-zero exit code
 
 # LESS covers less started by other programs (git, PAGER users).
 # The alias covers sudo, which drops LESS from the environment.
+# SYSTEMD_LESS covers systemd tools (journalctl, systemctl), which ignore LESS.
 LESS_OPTIONS='-RFXi --mouse -x4' # tabs are 4 wide
 
 ALIASES=(
@@ -28,9 +29,10 @@ ALIASES=(
     # disks
     'df' 'df -Th -x tmpfs -x devtmpfs -x squashfs'
     # journal
-    'jboot' 'journalctl -b -p err --no-pager --since today -o short-monotonic' # today’s entries from this boot
-    'jkern' 'journalctl -k'                          # kernel messages
-    'jwarn' 'journalctl -p warning..emerg'           # show warnings and errors
+    'jerr'  'journalctl -b -p err -o short-monotonic'      # errors from this boot
+    'jwarn' 'journalctl -b -p warning -o short-monotonic'  # warnings and errors from this boot
+    'jkern' 'journalctl -k -o short-monotonic'             # kernel messages from this boot
+    'jf'    'journalctl -f -o short-monotonic'             # follow new entries
 )
 
 
@@ -57,6 +59,9 @@ main() {
     local shells
     shells=$(env_set_permanent 'LESS' "$LESS_OPTIONS")
     action_run "Setting ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" 'LESS')${STYLE_DIM} options" '' "${shells}"
+
+    shells=$(env_set_permanent 'SYSTEMD_LESS' "$LESS_OPTIONS")
+    action_run "Setting ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" 'SYSTEMD_LESS')${STYLE_DIM} options" '' "${shells}"
 
     return 0
 }

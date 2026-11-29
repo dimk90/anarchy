@@ -25,8 +25,9 @@ Aliases set by `alias_set_permanent` work in bash and fish, also after `sudo`.
 | `fzf-git-status` | Search git status with fzf                                    | `install-modern-cli` |
 | `less`           | `less` with colors, mouse, smart search and 4-wide tabs       | `configure-alias`    |
 | `df`             | Disk usage with file system types, no `tmpfs`/`squashfs`      | `configure-alias`    |
-| `jboot`          | Today's errors from the current boot                          | `configure-alias`    |
-| `jkern`          | Kernel messages                                               | `configure-alias`    |
-| `jwarn`          | Warnings and errors from the journal                          | `configure-alias`    |
+| `jerr`           | Errors from the current boot                                  | `configure-alias`    |
+| `jwarn`          | Warnings and errors from the current boot                     | `configure-alias`    |
+| `jkern`          | Kernel messages from the current boot                         | `configure-alias`    |
+| `jf`             | Follow new journal entries                                    | `configure-alias`    |
 | `pacman`         | `pacman` with colors also in a pipe                           | `configure-pacman`   |
 | `yay`            | `yay` with colors also in a pipe                              | `install-yay`        |
