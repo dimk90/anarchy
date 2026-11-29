@@ -2,6 +2,7 @@ AGENTS.md
 pi/cli.bash
 pi/cli.fish
 pi/extensions/eko24ive-pi-ask.json
+pi/extensions/pi-context-view.json
 pi/extensions/pi-permission-system/config.json
 pi/extensions/search.json
 pi/keybindings.json

@@ -1,5 +1,5 @@
 {
-  "theme": "dark",
+  "theme": "dark-legacy",
   "tuiMode": "fullscreen",
   "fullscreenExitOutput": "resume-hint",
   "fullscreenScrollbar": "auto",
@@ -21,26 +21,18 @@
   "defaultThinkingLevel": "medium",
   "enabledModels": [
     "anthropic/claude-opus-5-5",
-    "openai/gpt-6.1-sol",
-    "openai/gpt-6-astra",
-    "anthropic/claude-fable-5-2"
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.2-astra"
   ],
   "collapseChangelog": true,
   "warnings": {
     "anthropicExtraUsage": false
   },
   "showHardwareCursor": false,
-  "showCacheMissNotices": false,
   "compaction": {
     "enabled": true
   },
   "packages": [
-    {
-      "source": "npm:@javargasm/pi-usage-bars",
-      "extensions": [
-        "+extensions/usage-bars/index.ts"
-      ]
-    },
     {
       "source": "npm:@gotgenes/pi-permission-system",
       "extensions": [
@@ -70,6 +62,15 @@
       "extensions": [
         "+src/index.ts"
       ]
-    }
-  ]
+    },
+    "npm:@hk_net/pi-usage-bars"
+  ],
+  "outputPad": 1,
+  "editorPaddingX": 0,
+  "notices": {
+    "cacheMisses": false,
+    "cacheWarming": false,
+    "compactionCosts": false,
+    "reasoningDrops": false
+  }
 }

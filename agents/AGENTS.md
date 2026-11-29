@@ -10,6 +10,7 @@
 
 - **Reuse existing terms.** Use names and terminology already used in the project and its docs. Do not introduce unnecessary names or labels for existing concepts.
 - **Use simple language.** Write clearly for non-native English readers. Avoid jargon unless it is widely used in technical or coding contexts.
+- **No semicolons.** Do not use `;` in prose, in responses or in written docs. Split the sentence or use a comma instead. Code and quoted syntax are not affected.
 - **English feedback.** Check each English user message for meaningful grammar or phrasing issues. Ignore obvious fast-typing typos, minor spelling or punctuation mistakes, and small stylistic improvements. When a meaningful issue is present, show only the most important issue and one suggested correction, separately from the main response. Otherwise, omit language feedback entirely, including confirmations that the English is correct.
 
 ## Tools
