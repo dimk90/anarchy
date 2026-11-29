@@ -75,7 +75,8 @@ Selection Menus section.
 They act on the real machine — replacing or removing existing configs, installing packages,
 rewriting bootloader/fstab/disk state — and most of it isn't reversible.
 
-Verify by reading the code, plus `bash -n <script>` and `shellcheck <script>`.
+Verify by reading the code, plus `bash -n <script>` and `shellcheck -x <script>`
+(`-x` follows `source` into the local `common`, otherwise you get false SC1091/SC2086 notes).
 
 If something genuinely has to execute, test a **small isolated piece** —
 one `common` helper or one `action_*` call — not a whole script, and point it
