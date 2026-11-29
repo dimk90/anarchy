@@ -28,7 +28,7 @@ ALIASES=(
     # disks
     'df' 'df -PTh -x tmpfs -x devtmpfs -x squashfs | column -t'
     # journal
-    'jboot' 'journalctl -b --no-pager --since today' # today’s entries from this boot
+    'jboot' 'journalctl -b -p err --no-pager --since today -o short-monotonic' # today’s entries from this boot
     'jkern' 'journalctl -k'                          # kernel messages
     'jwarn' 'journalctl -p warning..emerg'           # show warnings and errors
 )
@@ -48,7 +48,7 @@ main() {
         local alias_name="${ALIASES[i]}"
         local alias_command="${ALIASES[i+1]}"
         # shellcheck disable=SC2155
-        local result=$(alias_set_permanent "$alias_name" "$alias_command" "$alias_command")
+        local result=$(alias_set_permanent "$alias_name" "$alias_command")
         # shellcheck disable=SC2155
         local title="Setting ${STYLE_CLR}$(gum style --bold --foreground $GUM_YELLOW "$alias_name")${STYLE_DIM}"
         action_run "${title}" '' "${result}"

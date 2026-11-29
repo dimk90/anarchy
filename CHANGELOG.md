@@ -4,8 +4,8 @@ Versions track `COMMON_VERSION` in `common`; every entry ships as soon as it lan
 
 ## `[v2.19]` - 29.11.2026
 
-### New
-* Add an optional `sudo_command` to `alias_set_permanent` - the alias also works after `sudo`.
+### Changed
+* Make `alias_set_permanent` aliases work after `sudo` (fish abbr, bash `alias sudo='sudo '`).
 
 
 ## `[v2.18]` - 13.10.2026

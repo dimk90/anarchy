@@ -30,7 +30,7 @@ configure_colors() {
 
     # Enable color in the pipe also: e.g. pacman -Ss ... | less -R
     action_run 'Enabling color in the pipe' \
-        "alias_set_permanent 'pacman' 'pacman --color=always' 'pacman --color=always'" \
+        "alias_set_permanent 'pacman' 'pacman --color=always'" \
         'done'
 }
 

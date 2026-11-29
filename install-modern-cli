@@ -207,7 +207,7 @@ install_bat() {
 
     # Set alias for cat
     local shells
-    shells=$(alias_set_permanent 'cat' 'bat' 'bat')
+    shells=$(alias_set_permanent 'cat' 'bat')
     action_run 'Set alias cat->bat' '' "${shells}"
 
     # Use bat for man colorization
@@ -246,7 +246,7 @@ install_rg() {
 
     # Set alias for grep
     # shellcheck disable=SC2155
-    local shells=$(alias_set_permanent 'grep' 'rg' 'rg')
+    local shells=$(alias_set_permanent 'grep' 'rg')
     action_run 'Set alias grep->rg' '' "${shells}"
 }
 
@@ -274,7 +274,7 @@ install_eza() {
     )
     local shells i
     for ((i=0; i<${#aliases[@]}; i+=2)); do
-        shells=$(alias_set_permanent "${aliases[i]}" "${aliases[i+1]}" "${aliases[i+1]}")
+        shells=$(alias_set_permanent "${aliases[i]}" "${aliases[i+1]}")
         action_run "Set alias: ${aliases[i]}" '' "${shells}"
     done
 }
