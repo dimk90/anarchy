@@ -18,14 +18,13 @@ set +o errexit # disable exit on non-zero exit code
 
 ## Routines
 
-# TODO: alias unset 'set --erase'
+# LESS covers less started by other programs (git, PAGER users).
+# The alias covers sudo, which drops LESS from the environment.
+LESS_OPTIONS='-RFXi --mouse -x4' # tabs are 4 wide
 
 ALIASES=(
-    # ls
-    'll' 'ls -lah --group-directories-first --color=auto'
-    'lh' 'll -d .*'
     # io
-    'less' 'less -x4' # tabs are 4 wide
+    'less' "less $LESS_OPTIONS"
     # disks
     'df' 'df -PTh -x tmpfs -x devtmpfs -x squashfs | column -t'
     # journal
@@ -49,11 +48,15 @@ main() {
         local alias_name="${ALIASES[i]}"
         local alias_command="${ALIASES[i+1]}"
         # shellcheck disable=SC2155
-        local result=$(alias_set_permanent "$alias_name" "$alias_command")
+        local result=$(alias_set_permanent "$alias_name" "$alias_command" "$alias_command")
         # shellcheck disable=SC2155
         local title="Setting ${STYLE_CLR}$(gum style --bold --foreground $GUM_YELLOW "$alias_name")${STYLE_DIM}"
         action_run "${title}" '' "${result}"
     done
+
+    local shells
+    shells=$(env_set_permanent 'LESS' "$LESS_OPTIONS")
+    action_run "Setting ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" 'LESS')${STYLE_DIM} options" '' "${shells}"
 
     return 0
 }

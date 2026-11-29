@@ -186,10 +186,6 @@ install_less() {
     local shells
     shells=$(env_set_permanent 'PAGER' 'less')
     action_run 'Set less as default pager' '' "${shells}"
-
-    # Set default options
-    shells=$(alias_set_permanent 'less' 'less -RFXi --mouse')
-    action_run 'Set default options' '' "${shells}"
 }
 
 
@@ -211,7 +207,7 @@ install_bat() {
 
     # Set alias for cat
     local shells
-    shells=$(alias_set_permanent 'cat' 'bat')
+    shells=$(alias_set_permanent 'cat' 'bat' 'bat')
     action_run 'Set alias cat->bat' '' "${shells}"
 
     # Use bat for man colorization
@@ -250,7 +246,7 @@ install_rg() {
 
     # Set alias for grep
     # shellcheck disable=SC2155
-    local shells=$(alias_set_permanent 'grep' 'rg')
+    local shells=$(alias_set_permanent 'grep' 'rg' 'rg')
     action_run 'Set alias grep->rg' '' "${shells}"
 }
 
@@ -265,23 +261,22 @@ install_eza() {
     action_install_file ~/.config/eza/theme.yml \
         'https://dimk90.github.io/anarchy/cli/eza-theme.yml'
 
-    # Configure alias for eza
-    local shells
-    # shellcheck disable=SC2034
-    shells=$(alias_set_permanent 'ls' 'eza')
-    action_run 'Set alias: ls' '' "${shells}"
-    # shellcheck disable=SC2034
-    shells=$(alias_set_permanent 'll' 'eza -lahF --icons --group-directories-first --header')
-    action_run 'Set alias: ll' '' "${shells}"
-    # shellcheck disable=SC2034
-    shells=$(alias_set_permanent 'll-size' 'll --total-size')
-    action_run 'Set alias: ll-size' '' "${shells}"
-    # shellcheck disable=SC2034
-    shells=$(alias_set_permanent 'lt' 'll --tree --level=2')
-    action_run 'Set alias: lt' '' "${shells}"
-    # shellcheck disable=SC2034
-    shells=$(alias_set_permanent 'lt-size' 'lt --total-size')
-    action_run 'Set alias: lt-size' '' "${shells}"
+    # Configure aliases for eza:
+    # full commands, not nested ('ll --tree'), as fish can't expand nested aliases after sudo
+    local ll_command='eza -lahF --icons --group-directories-first --header'
+    local aliases=(
+        'ls'      'eza'
+        'll'      "$ll_command"
+        'lh'      "$ll_command -d .*"
+        'll-size' "$ll_command --total-size"
+        'lt'      "$ll_command --tree --level=2"
+        'lt-size' "$ll_command --tree --level=2 --total-size"
+    )
+    local shells i
+    for ((i=0; i<${#aliases[@]}; i+=2)); do
+        shells=$(alias_set_permanent "${aliases[i]}" "${aliases[i+1]}" "${aliases[i+1]}")
+        action_run "Set alias: ${aliases[i]}" '' "${shells}"
+    done
 }
 
 
