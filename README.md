@@ -52,14 +52,15 @@ Resulting layout:
 |  p2  | (shared) | LUKS2      | btrfs      | `rootfs` | `@cache`          | `/var/cache`       |
 |  p2  | (shared) | LUKS2      | btrfs      | `rootfs` | `@snapshots`      | `/.snapshots`      |
 
-The encrypted partition is opened as `/dev/mapper/cryptroot`.
+The snapshot holders `@snapshots` and `@home-snapshots` are optional and picked
+in a menu. The encrypted partition is opened as `/dev/mapper/cryptroot`.
 Btrfs is mounted with `noatime,ssd,discard=async,commit=120,compress=zstd:1,space_cache=v2`.
 
 ### boot ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
-Set up UEFI boot for an encrypted Arch install — Unified Kernel Image
-(UKI) with the LUKS UUID baked into `/etc/kernel/cmdline`, plus an
-optional EDK2 UEFI Shell entry for low-level diagnostics. Must be run
+Set up UEFI boot for an encrypted Arch install. Both targets are selectable:
+a Unified Kernel Image (UKI) with the LUKS UUID baked into
+`/etc/kernel/cmdline`, and an EDK2 UEFI Shell entry for low-level diagnostics. Must be run
 from inside the chroot with the ESP mounted at `/boot`. The script
 switches `mkinitcpio` to systemd-flavor HOOKS, writes
 `/etc/kernel/cmdline` and `/etc/crypttab.initramfs`, builds the UKI via
@@ -78,8 +79,8 @@ the snapshot boot path.
 
 Set up btrfs snapshots with boot-to-snapshot recovery. Installs the
 Limine bootloader (registered as a separate NVRAM entry, ordered *after*
-the UKI so the UKI stays the default), its AUR companions
-(`limine-snapper-sync`, `limine-mkinitcpio-hook`), and `snapper` +
+the UKI so the UKI stays the default), its AUR companion
+`limine-snapper-sync`, and `snapper` +
 `snap-pac`. Both targets are selectable: a `root` config (pacman-triggered
 via snap-pac, no timeline, 20-snapshot rollback window) and a `home` config
 (timeline-driven — daily/weekly/monthly), provisioning the
@@ -132,7 +133,9 @@ hosts get `mesa` plus a warning to install vendor drivers manually.
 
 ### vconsole ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
-Install and configure keymap, font, and locale for virtual console:
+Configure the virtual console. Each item is selectable: locale, keymap,
+HiDPI font (terminus, spleen, or profont), and GPM mouse support for
+copy/paste:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-vconsole | bash
 ```
@@ -149,7 +152,9 @@ curl -fsSL https://dimk90.github.io/anarchy/install-micro | bash
 
 ### pacman ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
-Enable colors and install `reflector` for automatic mirror ranking:
+Configure pacman. Each step is selectable: enable colors (plus a
+`pacman --color=always` alias), enable the progress bar, set up `reflector`
+for automatic mirror ranking, and refresh the mirrorlist:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-pacman | bash
 ```
@@ -163,7 +168,7 @@ curl -fsSL https://dimk90.github.io/anarchy/install-yay | bash
 
 ### alias ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white) ![Ubuntu 24.04 LTS](https://img.shields.io/badge/Ubuntu_24.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)
 
-Configure alias for common commands:
+Configure aliases for common commands, listed in [doc/ALIASES.md](doc/ALIASES.md):
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-alias | bash
 ```
@@ -193,9 +198,10 @@ hibernation also requires `/etc/kernel/cmdline` from `configure-boot`.
 ### prompt ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white) ![Ubuntu 24.04 LTS](https://img.shields.io/badge/Ubuntu_24.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)
 
 Install and configure `starship` prompt with a TERM-aware fallback for the
-Linux console and a nerd-font variant for modern terminals. Fonts and fish
-tweaks (colors, greeting, ctrl-arrow key bindings) are opt-out components
-picked up front:
+Linux console and a nerd-font variant for modern terminals. The theme
+(`pure`, `capsule`, or `pure-text`) is picked up front. Fonts, fish tweaks
+(colors, greeting, text selection), and bash key bindings are opt-out
+components:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-prompt | bash
 ```
@@ -203,10 +209,35 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-prompt | bash
 ### modern-cli ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white) ![Ubuntu 24.04 LTS](https://img.shields.io/badge/Ubuntu_24.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)
 
 Install and configure modern CLI replacements (`zoxide`, `bat`, `fd`, `ripgrep`,
-`eza`, `fzf`, `git-delta`, `tldr`, `less`) with aliases, shell integrations,
-and color themes for bash and fish:
+`eza`, `fzf`, `git-delta`, `tldr`, `less`, `bash-completion`) with aliases, shell
+integrations, and color themes for bash and fish. Dependencies of the selected
+tools are added automatically (`git-delta` → `fzf` → `fd`, `eza`, `bat`):
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/install-modern-cli | bash
+```
+
+### pi ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Install the [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent)
+coding agent via `npm` (global prefix `~/.local`, no sudo needed) and its
+configs from [agents/](agents/). Each config group is selectable: settings,
+keybindings, extension settings, skills, global `AGENTS.md`, and CLI completions:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/configure-pi | bash
+```
+
+
+## Tools
+
+
+### font-report
+
+Build a self-contained HTML report of the glyphs in one or more fonts:
+playground, metrics, OpenType features, ligatures, Unicode blocks, and Nerd Font
+icons. Needs only [uv](https://docs.astral.sh/uv/). Details in
+[font/font-report.md](font/font-report.md):
+```bash
+uv run https://dimk90.github.io/anarchy/font/font-report.py <font.ttc|ttf|otf|woff|woff2>... [report.html]
 ```
 
 
@@ -222,7 +253,7 @@ curl -fsSL https://dimk90.github.io/anarchy/color-test16 | bash
 
 ### color-test256
 
-Test standard ANSI colors 8bit color:
+Test 256 colors (8-bit mode):
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/color-test256 | bash
 ```
