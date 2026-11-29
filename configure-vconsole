@@ -183,7 +183,7 @@ install_locale() {
     action_request_permission 'for modifying /etc/locale.gen'
     action_run "$(printf "%b %b %b"   \
                          "$(gum style --faint 'Enable')" \
-                         "$(gum style --bold --foreground $GUM_YELLOW 'en_US.UTF-8')" \
+                         "$(gum style --bold --foreground "$GUM_YELLOW" 'en_US.UTF-8')" \
                          "$(gum style --faint 'in /etc/locale.gen')${STYLE_DIM}")" \
         "replace_line /etc/locale.gen '^#en_US.UTF-8 UTF-8' 'en_US.UTF-8 UTF-8' $(check_sudo)"  \
         'done'

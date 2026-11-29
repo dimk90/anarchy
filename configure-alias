@@ -50,7 +50,7 @@ main() {
         # shellcheck disable=SC2155
         local result=$(alias_set_permanent "$alias_name" "$alias_command")
         # shellcheck disable=SC2155
-        local title="Setting ${STYLE_CLR}$(gum style --bold --foreground $GUM_YELLOW "$alias_name")${STYLE_DIM}"
+        local title="Setting ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$alias_name")${STYLE_DIM}"
         action_run "${title}" '' "${result}"
     done
 
