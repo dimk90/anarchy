@@ -29,5 +29,6 @@ Aliases set by `alias_set_permanent` work in bash and fish, also after `sudo`.
 | `jwarn`          | Warnings and errors from the current boot                     | `configure-alias`    |
 | `jkern`          | Kernel messages from the current boot                         | `configure-alias`    |
 | `jf`             | Follow new journal entries                                    | `configure-alias`    |
+| `unset`          | Erase variables, like bash `unset` (fish only)                | `configure-alias`    |
 | `pacman`         | `pacman` with colors also in a pipe                           | `configure-pacman`   |
 | `yay`            | `yay` with colors also in a pipe                              | `install-yay`        |

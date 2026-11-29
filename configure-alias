@@ -56,6 +56,12 @@ main() {
         action_run "${title}" '' "${result}"
     done
 
+    # bash has unset builtin, fish only set --erase
+    if is_command_available 'fish'; then
+        action_install_file "$HOME/.config/fish/functions/unset.fish" \
+            'https://dimk90.github.io/anarchy/cli/unset.fish'
+    fi
+
     local shells
     shells=$(env_set_permanent 'LESS' "$LESS_OPTIONS")
     action_run "Setting ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" 'LESS')${STYLE_DIM} options" '' "${shells}"
