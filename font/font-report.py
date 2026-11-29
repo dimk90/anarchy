@@ -1146,6 +1146,7 @@ __FONT_FACES__
   --missing: #c8453b;
   --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 6px 18px rgb(0 0 0 / 9%);
   --guide: color-mix(in srgb, var(--accent) 45%, transparent);
+  --guide-faint: color-mix(in srgb, var(--accent) 22%, transparent);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -1278,11 +1279,11 @@ details summary { cursor: pointer; }
 .size { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 .size input { width: 110px; accent-color: var(--accent); }
 #size-value { min-width: 4ch; font-variant-numeric: tabular-nums; }
-.search { position: relative; display: flex; align-items: center; gap: 8px; }
-#search { width: 260px; padding: 4px 10px; }
+.search { display: flex; align-items: center; gap: 8px; }
+#search { width: 360px; padding: 4px 10px; }
 #search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #search.no-match { border-color: var(--missing); }
-#search-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#search-count { min-width: 15ch; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 #feature-status { font-size: 13px; text-decoration: none; }
 #feature-status.changed { color: var(--changed); font-weight: 600; }
 #controls details { flex-basis: 100%; }
@@ -1436,6 +1437,13 @@ section.glyphs { content-visibility: auto; contain-intrinsic-size: auto 400px; }
     linear-gradient(var(--accent), var(--accent)) 0 calc(var(--ascender) * 1em) / 100% 1px no-repeat;
   pointer-events: none;
 }
+/* The face span shrinks to its text, so its edges are the advance box */
+.show-metrics .grid .face {
+  background:
+    linear-gradient(var(--guide), var(--guide)) left / 1px 100% no-repeat,
+    linear-gradient(var(--guide), var(--guide)) right / 1px 100% no-repeat,
+    linear-gradient(var(--guide-faint), var(--guide-faint)) center / 1px 100% no-repeat;
+}
 
 .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--muted); font-size: 13px; }
 .swatch {
@@ -1544,15 +1552,15 @@ table.features tr.active > td { background: color-mix(in srgb, var(--changed) 10
   <div id="face-controls" style="display: contents"></div>
   <label class="size"><span class="caption">Size</span>
     <input id="size" type="range" min="10" max="96" value="32"> <span id="size-value">32px</span></label>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search: →  U+2192  2500-257F  arrow"
+      title="A character, a code (U+2192, 2192, 0x2192), a range (2500-257F) or name words. Press / to focus.">
+    <span id="search-count"></span>
+  </div>
   <div class="tools">
-    <div class="search">
-      <input id="search" type="search" placeholder="Search: →  U+2192  2500-257F  arrow  nf-dev"
-        title="A character, a code (U+2192, 2192, 0x2192), a range (2500-257F) or name words. Press / to focus.">
-      <span id="search-count"></span>
-    </div>
     <span><a id="feature-status" href="#features" hidden>Features: default</a>
       <button id="feature-reset" type="button" hidden>Reset</button></span>
-    <label title="Draw ascender, cap height, x-height, baseline and descender on the glyphs">
+    <label title="Draw ascender, cap height, x-height, baseline, descender, and the advance edges and center on the glyphs">
       <input id="metrics" type="checkbox"> Metrics</label>
     <select id="theme" aria-label="Theme">
       <option value="auto">Auto theme</option>
