@@ -114,7 +114,8 @@ select_npm_prefix() {
     #
     # Decide whether npm's global prefix must move to NPM_PREFIX_DIR so pi
     # installs without sudo: always when npm is missing, after user
-    # confirmation when the current prefix is not writable.
+    # confirmation when the current prefix is not writable. Skipped when pi
+    # is already installed, since install_pi leaves it as is.
     # Returns 1 when the user declines.
     #
     # Parameters:
@@ -123,6 +124,8 @@ select_npm_prefix() {
     # Example:
     #   select_npm_prefix || return 0
     #
+    is_command_available 'pi' && return 0
+
     if ! is_command_available 'npm'; then
         NPM_SET_PREFIX=1
         return 0
@@ -188,8 +191,8 @@ local_bin_add_to_path() {
 install_pi() {
     #
     # Install pi globally with npm - without sudo, moving npm's global prefix
-    # first when select_npm_prefix asked for it. Re-running upgrades pi to the
-    # latest published version. Exits with 1 when the install fails.
+    # first when select_npm_prefix asked for it. An installed pi is left as is,
+    # never upgraded. Exits with 1 when the install fails.
     #
     # Parameters:
     #   None.
@@ -199,10 +202,18 @@ install_pi() {
     #
     printf_section "Installing Pi\n"
 
+    local package_title
+    package_title="${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$PI_PACKAGE")"
+
+    if is_command_available 'pi'; then
+        action_run "Package ${package_title}" '' 'exists'
+        return 0
+    fi
+
     [ "$NPM_SET_PREFIX" -eq 1 ] && set_npm_prefix
 
     # --ignore-scripts: pi needs no lifecycle scripts and they'd run unvetted
-    action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$PI_PACKAGE")$(gum style --faint ' with npm')" \
+    action_run "Install ${package_title}$(gum style --faint ' with npm')" \
         "npm install -g --ignore-scripts ${PI_PACKAGE}" 'installed'
     assert $? 'npm failed to install pi'
 }
@@ -571,7 +582,7 @@ main() {
 
     action_require_packages --title 'Required Tools' 'npm'
 
-    ## Install pi itself - always, so a re-run doubles as an upgrade
+    ## Install pi itself, unless it is already installed
 
     install_pi
 
