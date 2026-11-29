@@ -60,6 +60,7 @@ Selection Menus section.
 - `boot/`: Limine bootloader config, kernel cmdline, pacman hooks
 - `cli/`: Config files for bat, eza, fzf helpers, git theming
 - `doc/`: Step-by-step Arch install guides
+  - `ALIASES.md` lists every alias, function and abbr the scripts install — update it when a script adds, changes or removes one
 - `font/`: Iosevka, Nerd Symbols, Noto Emoji fonts; `font/limine/` and `font/psf/` hold console/boot-menu fonts
 - `marimo/`: Marimo notebook config (`pyproject.toml`) and custom CSS styles
 - `micro/`: Micro editor keybindings, settings, and plugins

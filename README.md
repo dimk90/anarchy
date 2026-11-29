@@ -5,7 +5,11 @@
 
 Highly disorganized personal configs and install scripts for Arch Linux.  
 
-Badges next to each heading list the distros the script is *tested* on.
+> [!Note]
+> Badges next to each heading list the distros the script is *tested* on.
+
+> [!Note] 
+> All aliases the scripts install are listed in [doc/ALIASES.md](doc/ALIASES.md).
 
 
 ## Configs
