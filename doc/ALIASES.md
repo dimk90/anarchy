@@ -16,7 +16,7 @@ Aliases set by `alias_set_permanent` work in bash and fish, also after `sudo`.
 | `lt`             | `ll` as a tree, 2 levels deep                                 | `install-modern-cli` |
 | `lt-size`        | `lt` with total directory sizes                               | `install-modern-cli` |
 | `help`           | Colorized `--help` output of a command (fish only)            | `install-modern-cli` |
-| `-h`, `--help`   | Pipe help output to `bat` for colors (fish abbr)              | `install-modern-cli` |
+| `--help`         | Pipe help output to `bat` for colors (fish abbr)              | `install-modern-cli` |
 | `fzf-fd`         | Search files with `fd` and fzf                                | `install-modern-cli` |
 | `fzf-ps`         | Search processes with fzf                                     | `install-modern-cli` |
 | `fzf-history`    | Search command history with fzf                               | `install-modern-cli` |

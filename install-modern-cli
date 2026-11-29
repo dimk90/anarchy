@@ -38,10 +38,9 @@ fish_add_help_colorization() {
     config_set_param ~/.config/fish/config.fish \
         "abbr -a --position anywhere -- --help '--help \| bat -plhelp --theme TwoDark'"
 
-    # Note: potential conflict with some commands
-    #       which use -h not for help, e.g. ls -h
-    config_set_param ~/.config/fish/config.fish \
-        "abbr -a --position anywhere -- -h '-h \| bat -plhelp --theme TwoDark'"
+    # Remove the -h abbr set by older versions:
+    # many commands use -h not for help, e.g. ls -h, df -h, du -h
+    remove_line ~/.config/fish/config.fish '^abbr -a --position anywhere -- -h '
 }
 
 # shellcheck disable=SC2329
@@ -217,7 +216,7 @@ install_bat() {
     # Add --help colorization
     if is_command_available 'fish'; then
         export -f fish_add_help_colorization
-        # Add abbr for -h and --help to colorize help output
+        # Add abbr for --help to colorize help output
         action_run 'Add --help colorization' 'fish_add_help_colorization' 'fish shell'
         # Add help function for colorization and avoiding issue with native fish functions
         action_install_file "$HOME/.config/fish/functions/help.fish" \
