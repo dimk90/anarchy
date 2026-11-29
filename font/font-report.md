@@ -4,10 +4,16 @@
 more fonts. Open the report in any browser.
 
 The report contains:
-- **Summary:** input files, a table of faces, font info (version, designer,
-  license), OpenType feature tags, and a table of contents with codepoint counts.
-- **Features:** each optional GSUB feature rendered off and on.
-- **Ligatures:** common coding ligatures rendered with the selected features.
+- **Playground:** a text box rendered with the selected face, with sample
+  texts and a list of the typed characters. Characters that the face lacks
+  are marked red.
+- **Summary:** input files, a table of faces with the advance width in em,
+  vertical metrics, font info (version, designer, license), OpenType feature
+  tags, and a table of contents with block ranges and codepoint counts.
+- **Features:** each optional GSUB feature rendered off and on, grouped and
+  explained. The sample keeps only the parts that the feature changes, found
+  by shaping with HarfBuzz. Apply turns a feature on for the whole report.
+- **Ligatures:** common coding ligatures rendered with the applied features.
 - **Unicode Blocks:** every codepoint grouped by
   [Unicode block](https://www.unicode.org/Public/UCD/latest/ucd/Blocks.txt).
 - **Nerd Font Icons:** Private Use Area codepoints grouped by
