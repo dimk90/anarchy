@@ -26,10 +26,10 @@ LIMINE_EFI_BACKUP='/boot/EFI/limine/limine_x64.bak'
 LIMINE_CONF='/boot/limine.conf'
 LIMINE_DEFAULTS='/etc/default/limine'
 
-# Unsigned EDK2 shell from configure-boot - it stops booting under Secure Boot,
-# so it is signed or removed before Secure Boot is enforced
+# EDK2 shell from configure-boot, left unsigned on purpose: a signed shell is a
+# hole in the evil-maid protection. It starts only with Secure Boot off, when
+# PCR 7 differs and the TPM keeps the disk locked.
 SHELL_EFI='/boot/EFI/shellx64.efi'
-SHELL_LABEL='UEFI Shell'
 
 # Hand-written pacman hook from configure-snapshots. limine-entry-tool's own
 # hook replaces it - left in place it would copy a raw binary over the
@@ -77,9 +77,6 @@ SB_ENABLED=false
 #   secureboot   create and enroll keys, sign the boot chain, set up Limine
 #   tpm          PCR signing key, crypttab, TPM2 and recovery key enrollment
 STAGE=''
-
-# UEFI Shell handling in the secureboot stage: '' (no shell), sign, remove
-SHELL_ACTION=''
 
 # LUKS partition backing cryptroot (set in verify_tpm_prerequisites)
 CRYPT_PART=''
@@ -158,57 +155,6 @@ has_luks_token() {
 
     as_root cryptsetup luksDump "$device" 2>>"$LOG_FILE" \
         | grep -qE "^[[:space:]]+[0-9]+: ${type}\$"
-}
-
-
-# shellcheck disable=SC2329
-remove_limine_entry() {
-    #
-    # Remove a top-level entry from limine.conf: the '/<label>' line, its
-    # indented options and one blank line after them.
-    #
-    # Parameters:
-    #   $1 - conf - limine.conf path.
-    #   $2 - label - entry label without the leading '/'.
-    #
-    # Example:
-    #   remove_limine_entry '/boot/limine.conf' 'UEFI Shell'
-    #
-    local conf="$1"
-    local label="$2"
-
-    # shellcheck disable=SC2016
-    as_root gawk -i inplace -v header="/${label}" '
-        skip && /^[[:space:]]+[^[:space:]]/ { next }
-        skip && /^[[:space:]]*$/            { skip = 0; next }
-        { skip = 0 }
-        $0 == header                        { skip = 1; next }
-        { print }
-    ' "$conf"
-}
-
-
-# shellcheck disable=SC2329
-remove_nvram_entries() {
-    #
-    # Delete every NVRAM boot entry whose line contains the label.
-    #
-    # Parameters:
-    #   $1 - label - boot entry label.
-    #
-    # Example:
-    #   remove_nvram_entries 'UEFI Shell'
-    #
-    local label="$1"
-
-    local entries entry
-    entries=$(as_root efibootmgr | grep -F "$label" \
-              | grep -oE '^Boot[0-9A-Fa-f]{4}' | sed 's/^Boot//')
-
-    for entry in $entries; do
-        as_root efibootmgr -b "$entry" -B || return 1
-    done
-    return 0
 }
 
 
@@ -408,26 +354,6 @@ detect_stage() {
 }
 
 
-select_shell_action() {
-    #
-    # Ask whether to sign or remove the UEFI Shell, if it is on the ESP.
-    # Sets SHELL_ACTION. Returns 1 on cancel.
-    #
-    as_root test -f "$SHELL_EFI" || return 0
-
-    local header choice
-    header=$(prefix_printf "$(bullet_action)" 'UEFI Shell is unsigned and stops booting under Secure Boot:\n')
-    choice=$(gum choose --cursor='      > '                                         \
-                        --header="${header}"                                        \
-                        --limit=1                                                   \
-                        'remove - delete the file, its Limine and NVRAM entries'    \
-                        'sign - keep it, a hole in the evil-maid protection') || return 1
-
-    SHELL_ACTION="${choice%% *}"
-    printf_action "UEFI Shell: ${STYLE_CLR}${SHELL_ACTION}\n"
-}
-
-
 enroll_secure_boot_keys() {
     #
     # Create the sbctl keys (PK, KEK, db) and enroll them while the firmware
@@ -466,7 +392,7 @@ enroll_secure_boot_keys() {
 sign_boot_chain() {
     #
     # Sign the UKI (saved to the sbctl database so the hooks re-sign it),
-    # sign or remove the UEFI Shell, and check that sbctl's hooks exist.
+    # leave the UEFI Shell unsigned, and check that sbctl's hooks exist.
     # Limine is signed later, after its config is enrolled.
     #
     printf_section "Signing the Boot Chain\n"
@@ -476,41 +402,15 @@ sign_boot_chain() {
     action_run "Sign ${STYLE_CLR}${UKI_PATH}" "as_root sbctl sign -s '$UKI_PATH'" 'signed'
     assert $? "can't sign ${UKI_PATH}"
 
-    case "$SHELL_ACTION" in
-        sign)   action_run "Sign ${STYLE_CLR}${SHELL_EFI}" "as_root sbctl sign -s '$SHELL_EFI'" 'signed'
-                assert $? "can't sign ${SHELL_EFI}" ;;
-        remove) remove_uefi_shell ;;
-    esac
+    if as_root test -f "$SHELL_EFI"; then
+        action_run "UEFI Shell ${STYLE_CLR}${SHELL_EFI}" '' 'left unsigned'
+    fi
 
     local hook
     for hook in "${SBCTL_HOOKS[@]}"; do
         action_run "Hook ${STYLE_CLR}${hook}" "[ -f '$hook' ]" 'present' 'missing'
         assert $? "sbctl hook ${hook} is missing - updates won't be re-signed"
     done
-}
-
-
-remove_uefi_shell() {
-    #
-    # Remove the UEFI Shell binary, its limine.conf entry and its NVRAM entry.
-    # Step of the "Signing the Boot Chain" section.
-    #
-    action_request_permission 'to remove the UEFI Shell'
-
-    action_run "Remove ${STYLE_CLR}${SHELL_EFI}" "as_root rm -f '$SHELL_EFI'" 'removed'
-    assert $? "can't remove ${SHELL_EFI}"
-
-    export -f remove_limine_entry
-    action_run "Remove ${STYLE_CLR}/${SHELL_LABEL}${STYLE_DIM} from limine.conf"   \
-        "remove_limine_entry '$LIMINE_CONF' '$SHELL_LABEL'"                       \
-        'removed'
-    assert $? "can't remove /${SHELL_LABEL} from ${LIMINE_CONF}"
-
-    export -f remove_nvram_entries
-    action_run "Remove NVRAM entry ${STYLE_CLR}${SHELL_LABEL}"   \
-        "remove_nvram_entries '$SHELL_LABEL'"                   \
-        'removed'
-    assert $? "can't remove the ${SHELL_LABEL} NVRAM entry"
 }
 
 
@@ -615,7 +515,6 @@ verify_signatures() {
     action_request_permission 'to run sbctl verify'
 
     local files=("$UKI_PATH" "$LIMINE_EFI")
-    [ "$SHELL_ACTION" = 'sign' ] && files+=("$SHELL_EFI")
 
     local file failed=false
     export -f is_sbctl_signed
@@ -636,8 +535,6 @@ run_secureboot_stage() {
     # Keys, signing and Limine. Ends by asking the user to enforce Secure
     # Boot in firmware and re-run the script for the TPM stage.
     #
-    select_shell_action || return 0
-
     printf_action 'Proceed? '
     ask_yn || return 0
 
