@@ -1,0 +1,909 @@
+#!/bin/bash
+
+# Treat unset variables as an error and exit immediately
+set -o nounset
+
+
+## Imports
+
+
+set -o errexit # exit on non-zero exit code
+
+COMMON=$(curl -fsSL "https://dimk90.github.io/anarchy/common")
+# shellcheck source=common
+source <(echo "$COMMON")
+
+set +o errexit # disable exit on non-zero exit code
+
+
+## Constants
+
+
+# Boot artifacts from configure-boot and configure-snapshots
+UKI_PATH='/boot/EFI/Linux/arch-linux.efi'
+LIMINE_EFI='/boot/EFI/limine/limine_x64.efi'
+LIMINE_EFI_BACKUP='/boot/EFI/limine/limine_x64.bak'
+LIMINE_CONF='/boot/limine.conf'
+LIMINE_DEFAULTS='/etc/default/limine'
+
+# Unsigned EDK2 shell from configure-boot - it stops booting under Secure Boot,
+# so it is signed or removed before Secure Boot is enforced
+SHELL_EFI='/boot/EFI/shellx64.efi'
+SHELL_LABEL='UEFI Shell'
+
+# Hand-written pacman hook from configure-snapshots. limine-entry-tool's own
+# hook replaces it - left in place it would copy a raw binary over the
+# enrolled one after every limine upgrade.
+OLD_LIMINE_HOOK='/etc/pacman.d/hooks/99-limine.hook'
+
+# AUR package with limine-install, limine-enroll-config and the enroll hooks
+AUR_ENTRY_TOOL='limine-entry-tool'
+
+# /etc/default/limine options for automated re-enrollment
+LIMINE_SB_OPTIONS=('ENABLE_ENROLL_LIMINE_CONFIG=yes' 'ENABLE_LIMINE_FALLBACK=no' 'FIND_BOOTLOADERS=no')
+
+# Pre-sync hook that writes the BLAKE2B suffixes on the //Current paths
+HASH_HOOK='/etc/boot/hooks/pre.d/20-limine-hash-current'
+
+# sbctl keys (PK, KEK, db) and the hooks that re-sign after updates
+SBCTL_KEYS_DIR='/var/lib/sbctl/keys'
+SBCTL_HOOKS=('/usr/share/libalpm/hooks/zz-sbctl.hook' '/usr/lib/initcpio/post/sbctl')
+
+# PCR 11 signing: ukify config and keypair
+UKI_CONF='/etc/kernel/uki.conf'
+PCR_PRIVATE_KEY='/etc/systemd/tpm2-pcr-private-key.pem'
+PCR_PUBLIC_KEY='/etc/systemd/tpm2-pcr-public-key.pem'
+
+# LUKS volume (must match configure-disk and configure-boot)
+CRYPT_NAME='cryptroot'
+CRYPTTAB='/etc/crypttab.initramfs'
+
+# Asset URLs (served by the GitHub Pages site)
+BASE_URL='https://dimk90.github.io/anarchy'
+UKI_CONF_URL="${BASE_URL}/boot/uki.conf"
+HASH_HOOK_URL="${BASE_URL}/boot/20-limine-hash-current"
+
+
+## Globals (set at runtime)
+
+
+# sbctl status (set in read_secure_boot_state): true / false
+SB_KEYS_CREATED=false
+SB_SETUP_MODE=false
+SB_ENABLED=false
+
+# Stage picked from the Secure Boot state (set in detect_stage):
+#   setup        firmware must be put in Setup Mode first
+#   secureboot   create and enroll keys, sign the boot chain, set up Limine
+#   tpm          PCR signing key, crypttab, TPM2 and recovery key enrollment
+STAGE=''
+
+# UEFI Shell handling in the secureboot stage: '' (no shell), sign, remove
+SHELL_ACTION=''
+
+# LUKS partition backing cryptroot (set in verify_tpm_prerequisites)
+CRYPT_PART=''
+
+# TPM stage steps (set in select_tpm_steps)
+WANT_TPM_ENROLL=true
+WANT_RECOVERY_KEY=false
+
+# Current LUKS passphrase, needed by systemd-cryptenroll. Never passed to
+# action_run, unset right after the last enrollment.
+LUKS_PASSPHRASE=''
+
+
+## Routines
+
+
+detect_luks_partition() {
+    #
+    # Print the partition backing /dev/mapper/<CRYPT_NAME> on stdout.
+    # Returns 1 if the mapper is not open.
+    #
+    local part
+    part=$(as_root cryptsetup status "$CRYPT_NAME" 2>>"$LOG_FILE" \
+             | awk '/device:/ {print $2}')
+    [ -n "$part" ] || return 1
+
+    printf '%s\n' "$part"
+}
+
+
+read_secure_boot_state() {
+    #
+    # Read sbctl status into SB_KEYS_CREATED, SB_SETUP_MODE and SB_ENABLED.
+    # Returns 1 if sbctl or jq fails.
+    #
+    local status
+    status=$(as_root sbctl status --json 2>>"$LOG_FILE" \
+             | jq -r '"\(.installed) \(.setup_mode) \(.secure_boot)"' 2>>"$LOG_FILE") || return 1
+
+    read -r SB_KEYS_CREATED SB_SETUP_MODE SB_ENABLED <<< "$status"
+    [ -n "$SB_ENABLED" ]
+}
+
+
+# shellcheck disable=SC2329
+is_sbctl_signed() {
+    #
+    # Check whether sbctl verify reports the file as signed with the db key.
+    #
+    # Parameters:
+    #   $1 - file - EFI binary to check.
+    #
+    # Example:
+    #   is_sbctl_signed '/boot/EFI/Linux/arch-linux.efi'
+    #
+    local file="$1"
+
+    as_root sbctl verify 2>&1 | grep -qF "${file} is signed"
+}
+
+
+# shellcheck disable=SC2329
+has_luks_token() {
+    #
+    # Check whether the LUKS2 header holds a token of the given type.
+    #
+    # Parameters:
+    #   $1 - device - LUKS partition.
+    #   $2 - type - token type (e.g. systemd-tpm2, systemd-recovery).
+    #
+    # Example:
+    #   has_luks_token '/dev/nvme0n1p2' 'systemd-tpm2'
+    #
+    local device="$1"
+    local type="$2"
+
+    as_root cryptsetup luksDump "$device" 2>>"$LOG_FILE" \
+        | grep -qE "^[[:space:]]+[0-9]+: ${type}\$"
+}
+
+
+# shellcheck disable=SC2329
+remove_limine_entry() {
+    #
+    # Remove a top-level entry from limine.conf: the '/<label>' line, its
+    # indented options and one blank line after them.
+    #
+    # Parameters:
+    #   $1 - conf - limine.conf path.
+    #   $2 - label - entry label without the leading '/'.
+    #
+    # Example:
+    #   remove_limine_entry '/boot/limine.conf' 'UEFI Shell'
+    #
+    local conf="$1"
+    local label="$2"
+
+    # shellcheck disable=SC2016
+    as_root gawk -i inplace -v header="/${label}" '
+        skip && /^[[:space:]]+[^[:space:]]/ { next }
+        skip && /^[[:space:]]*$/            { skip = 0; next }
+        { skip = 0 }
+        $0 == header                        { skip = 1; next }
+        { print }
+    ' "$conf"
+}
+
+
+# shellcheck disable=SC2329
+remove_nvram_entries() {
+    #
+    # Delete every NVRAM boot entry whose line contains the label.
+    #
+    # Parameters:
+    #   $1 - label - boot entry label.
+    #
+    # Example:
+    #   remove_nvram_entries 'UEFI Shell'
+    #
+    local label="$1"
+
+    local entries entry
+    entries=$(as_root efibootmgr | grep -F "$label" \
+              | grep -oE '^Boot[0-9A-Fa-f]{4}' | sed 's/^Boot//')
+
+    for entry in $entries; do
+        as_root efibootmgr -b "$entry" -B || return 1
+    done
+    return 0
+}
+
+
+# shellcheck disable=SC2329
+set_limine_default() {
+    #
+    # Set KEY=value in /etc/default/limine: replace an existing line or append.
+    #
+    # Parameters:
+    #   $1 - file - defaults file.
+    #   $2 - key - option name.
+    #   $3 - value - option value.
+    #
+    # Example:
+    #   set_limine_default '/etc/default/limine' 'FIND_BOOTLOADERS' 'no'
+    #
+    local file="$1"
+    local key="$2"
+    local value="$3"
+
+    if as_root grep -qE "^${key}=" "$file"; then
+        as_root sed -i -E "s|^${key}=.*|${key}=${value}|" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" | as_root tee -a "$file" > /dev/null
+    fi
+}
+
+
+# shellcheck disable=SC2329
+install_executable() {
+    #
+    # Download a file and install it as a root-owned executable. No backup:
+    # the boot hook runner executes every executable file in its directory,
+    # so a .bakN copy would run too.
+    #
+    # Parameters:
+    #   $1 - url - file URL.
+    #   $2 - dest - destination path.
+    #
+    # Example:
+    #   install_executable "$HASH_HOOK_URL" "$HASH_HOOK"
+    #
+    local url="$1"
+    local dest="$2"
+
+    local tmp
+    tmp=$(mktemp) || return 1
+
+    curl -fsSL "$url" -o "$tmp" && as_root install -m 0755 "$tmp" "$dest"
+    local rc=$?
+
+    rm -f "$tmp"
+    return "$rc"
+}
+
+
+# shellcheck disable=SC2329
+has_current_hashes() {
+    #
+    # Check that every kernel_path / module_path / term_font line above the
+    # snapshot list ends in a BLAKE2B hash (#<128 hex>). Snapshot entries are
+    # skipped - entries taken before Secure Boot carry no hashes.
+    #
+    # Parameters:
+    #   $1 - conf - limine.conf path.
+    #
+    # Example:
+    #   has_current_hashes '/boot/limine.conf'
+    #
+    local conf="$1"
+
+    as_root awk '
+        /^[[:space:]]*\/\/\+?Snapshots/ { exit }
+        /^[[:space:]]*(kernel_path|module_path|term_font):/ && !/#[0-9a-fA-F]{128}[[:space:]]*$/ { bad = 1 }
+        END { exit bad }
+    ' "$conf"
+}
+
+
+# shellcheck disable=SC2329
+add_tpm_to_crypttab() {
+    #
+    # Append tpm2-device=auto to the options of the crypttab line, so
+    # sd-encrypt tries the TPM before the passphrase prompt. Idempotent.
+    #
+    # Parameters:
+    #   $1 - file - crypttab path.
+    #   $2 - name - mapper name of the line to change.
+    #
+    # Example:
+    #   add_tpm_to_crypttab '/etc/crypttab.initramfs' 'cryptroot'
+    #
+    local file="$1"
+    local name="$2"
+
+    as_root grep -qE "^${name}[[:space:]].*tpm2-device=" "$file" && return 0
+
+    as_root sed -i -E "/^${name}[[:space:]]/ s/[[:space:]]*\$/,tpm2-device=auto/" "$file" || return 1
+    as_root grep -qE "^${name}[[:space:]].*tpm2-device=auto" "$file"
+}
+
+
+verify_prerequisites() {
+    #
+    # Pre-flight checks shared by every stage: UEFI, the ESP, the UKI and
+    # Limine from configure-boot / configure-snapshots, and yay for the AUR
+    # build. Each check is an action_run, so the section is never empty.
+    #
+    printf_section "Verifying Prerequisites\n"
+
+    action_request_permission 'to inspect the system'
+
+    if ! action_run 'UEFI boot mode' '[ -d /sys/firmware/efi ]' 'yes' 'no'; then
+        printf_error "not booted in UEFI mode - Secure Boot needs UEFI\n"
+        exit 1
+    fi
+
+    local esp_part
+    esp_part=$(findmnt -n -o SOURCE /boot 2>>"$LOG_FILE")
+    if ! action_run "ESP mounted at ${STYLE_CLR}/boot" "[ -n '$esp_part' ]" 'mounted' 'missing'; then
+        printf_error "ESP not mounted at /boot - mount it and re-run\n"
+        exit 1
+    fi
+
+    # /boot is root-only (umask 0077), so the existence tests need root
+    if ! action_run "UKI ${STYLE_CLR}${UKI_PATH}" "as_root test -f '$UKI_PATH'" 'present' 'missing'; then
+        printf_error "UKI not found at ${UKI_PATH} - run configure-boot first\n"
+        exit 1
+    fi
+
+    if ! action_run "Limine config ${STYLE_CLR}${LIMINE_CONF}" "as_root test -f '$LIMINE_CONF'" 'present' 'missing'; then
+        printf_error "${LIMINE_CONF} not found - run configure-snapshots first\n"
+        exit 1
+    fi
+
+    if ! action_run "Limine defaults ${STYLE_CLR}${LIMINE_DEFAULTS}" "[ -f '$LIMINE_DEFAULTS' ]" 'present' 'missing'; then
+        printf_error "${LIMINE_DEFAULTS} not found - run configure-snapshots first\n"
+        exit 1
+    fi
+
+    if ! action_run "Sync tool ${STYLE_CLR}limine-snapper-sync" 'command -v limine-snapper-sync' 'present' 'missing'; then
+        printf_error "limine-snapper-sync not found - run configure-snapshots first\n"
+        exit 1
+    fi
+
+    if ! action_run "AUR helper ${STYLE_CLR}yay" 'command -v yay' 'present' 'missing'; then
+        printf_error "yay not found - run install-yay first\n"
+        exit 1
+    fi
+}
+
+
+detect_stage() {
+    #
+    # Check TPM2 support, read the Secure Boot state and pick STAGE from it.
+    # TPM support needs tpm2-tss, so this runs after the package section.
+    #
+    printf_section "Detecting Secure Boot State\n"
+
+    action_request_permission 'to read the Secure Boot state'
+
+    if ! action_run 'TPM2 support' 'systemd-analyze has-tpm2' 'yes' 'missing'; then
+        printf_error "no usable TPM2 - enable it in firmware setup and re-run\n"
+        exit 1
+    fi
+
+    read_secure_boot_state
+    assert $? "can't read sbctl status"
+
+    local mode='disabled'
+    [ "$SB_ENABLED" = true ]    && mode='enabled'
+    [ "$SB_SETUP_MODE" = true ] && mode='setup mode'
+
+    local keys='no keys'
+    [ "$SB_KEYS_CREATED" = true ] && keys='keys created'
+
+    printf_action "Secure Boot: ${STYLE_CLR}%b ${STYLE_DIM}(%s)\n" \
+        "$(gum style --bold --foreground "$GUM_YELLOW" "$mode")" "$keys"
+
+    if [ "$SB_KEYS_CREATED" = true ] && [ "$SB_ENABLED" = true ] && [ "$SB_SETUP_MODE" = false ]; then
+        STAGE='tpm'
+    elif [ "$SB_SETUP_MODE" = true ] || { [ "$SB_KEYS_CREATED" = true ] && [ "$SB_ENABLED" = false ]; }; then
+        STAGE='secureboot'
+    else
+        STAGE='setup'
+    fi
+
+    local title
+    case "$STAGE" in
+        setup)      title='put firmware in Setup Mode' ;;
+        secureboot) title='Secure Boot keys and signing' ;;
+        tpm)        title='TPM2 LUKS enrollment' ;;
+    esac
+
+    printf_action "Next stage: ${STYLE_CLR}%b\n" \
+        "$(gum style --bold --foreground "$GUM_YELLOW" "$title")"
+}
+
+
+select_shell_action() {
+    #
+    # Ask whether to sign or remove the UEFI Shell, if it is on the ESP.
+    # Sets SHELL_ACTION. Returns 1 on cancel.
+    #
+    as_root test -f "$SHELL_EFI" || return 0
+
+    local header choice
+    header=$(prefix_printf "$(bullet_action)" 'UEFI Shell is unsigned and stops booting under Secure Boot:\n')
+    choice=$(gum choose --cursor='      > '                                         \
+                        --header="${header}"                                        \
+                        --limit=1                                                   \
+                        'remove - delete the file, its Limine and NVRAM entries'    \
+                        'sign - keep it, a hole in the evil-maid protection') || return 1
+
+    SHELL_ACTION="${choice%% *}"
+    printf_action "UEFI Shell: ${STYLE_CLR}${SHELL_ACTION}\n"
+}
+
+
+enroll_secure_boot_keys() {
+    #
+    # Create the sbctl keys (PK, KEK, db) and enroll them while the firmware
+    # is in Setup Mode. Both steps are skipped when already done.
+    #
+    printf_section "Enrolling Secure Boot Keys\n"
+
+    action_request_permission 'to create and enroll Secure Boot keys'
+
+    if [ "$SB_KEYS_CREATED" = true ]; then
+        action_run "Keys in ${STYLE_CLR}${SBCTL_KEYS_DIR}" '' 'present'
+    else
+        action_run 'Create keys (PK, KEK, db)' 'as_root sbctl create-keys' 'done'
+        assert $? 'sbctl create-keys failed'
+    fi
+
+    if [ "$SB_SETUP_MODE" = false ]; then
+        action_run 'Enroll keys' '' 'already enrolled'
+        return 0
+    fi
+
+    # --microsoft keeps Option ROMs loading, --firmware-builtin keeps the
+    # vendor-signed EFI tools that ship as firmware defaults
+    action_run "Enroll keys ${STYLE_CLR}+ Microsoft + firmware built-in"           \
+        'as_root sbctl enroll-keys --microsoft --firmware-builtin'                 \
+        'done'
+    assert $? 'sbctl enroll-keys failed'
+
+    read_secure_boot_state
+    assert $? "can't read sbctl status"
+    action_run 'Setup Mode' "[ '$SB_SETUP_MODE' = false ]" 'disabled' 'still enabled'
+    assert $? 'firmware is still in Setup Mode after enrolling the keys'
+}
+
+
+sign_boot_chain() {
+    #
+    # Sign the UKI (saved to the sbctl database so the hooks re-sign it),
+    # sign or remove the UEFI Shell, and check that sbctl's hooks exist.
+    # Limine is signed later, after its config is enrolled.
+    #
+    printf_section "Signing the Boot Chain\n"
+
+    action_request_permission 'to sign EFI binaries'
+
+    action_run "Sign ${STYLE_CLR}${UKI_PATH}" "as_root sbctl sign -s '$UKI_PATH'" 'signed'
+    assert $? "can't sign ${UKI_PATH}"
+
+    case "$SHELL_ACTION" in
+        sign)   action_run "Sign ${STYLE_CLR}${SHELL_EFI}" "as_root sbctl sign -s '$SHELL_EFI'" 'signed'
+                assert $? "can't sign ${SHELL_EFI}" ;;
+        remove) remove_uefi_shell ;;
+    esac
+
+    local hook
+    for hook in "${SBCTL_HOOKS[@]}"; do
+        action_run "Hook ${STYLE_CLR}${hook}" "[ -f '$hook' ]" 'present' 'missing'
+        assert $? "sbctl hook ${hook} is missing - updates won't be re-signed"
+    done
+}
+
+
+remove_uefi_shell() {
+    #
+    # Remove the UEFI Shell binary, its limine.conf entry and its NVRAM entry.
+    # Step of the "Signing the Boot Chain" section.
+    #
+    action_request_permission 'to remove the UEFI Shell'
+
+    action_run "Remove ${STYLE_CLR}${SHELL_EFI}" "as_root rm -f '$SHELL_EFI'" 'removed'
+    assert $? "can't remove ${SHELL_EFI}"
+
+    export -f remove_limine_entry
+    action_run "Remove ${STYLE_CLR}/${SHELL_LABEL}${STYLE_DIM} from limine.conf"   \
+        "remove_limine_entry '$LIMINE_CONF' '$SHELL_LABEL'"                       \
+        'removed'
+    assert $? "can't remove /${SHELL_LABEL} from ${LIMINE_CONF}"
+
+    export -f remove_nvram_entries
+    action_run "Remove NVRAM entry ${STYLE_CLR}${SHELL_LABEL}"   \
+        "remove_nvram_entries '$SHELL_LABEL'"                   \
+        'removed'
+    assert $? "can't remove the ${SHELL_LABEL} NVRAM entry"
+}
+
+
+set_up_limine() {
+    #
+    # Limine under Secure Boot: install limine-entry-tool, drop the old pacman
+    # hook, arm automated re-enrollment, install the hash hook, then deploy,
+    # enroll the config checksum and sign the binary in one limine-install run.
+    #
+    printf_section "Setting Up Limine Under Secure Boot\n"
+
+    install_entry_tool
+
+    action_request_permission 'to configure Limine for Secure Boot'
+
+    if as_root test -f "$OLD_LIMINE_HOOK"; then
+        action_run "Remove ${STYLE_CLR}${OLD_LIMINE_HOOK}" "as_root rm -f '$OLD_LIMINE_HOOK'" 'removed'
+        assert $? "can't remove ${OLD_LIMINE_HOOK}"
+    fi
+
+    local option
+    export -f set_limine_default
+    for option in "${LIMINE_SB_OPTIONS[@]}"; do
+        action_run "Set ${STYLE_CLR}${option}"                                         \
+            "set_limine_default '$LIMINE_DEFAULTS' '${option%%=*}' '${option#*=}'"     \
+            'done'
+        assert $? "can't set ${option} in ${LIMINE_DEFAULTS}"
+    done
+
+    action_run "Create ${STYLE_CLR}${HASH_HOOK%/*}" "as_root mkdir -p '${HASH_HOOK%/*}'" 'done'
+    assert $? "can't create ${HASH_HOOK%/*}"
+
+    export -f install_executable
+    action_run "Install ${STYLE_CLR}${HASH_HOOK##*/}"           \
+        "install_executable '$HASH_HOOK_URL' '$HASH_HOOK'"     \
+        'done'
+    assert $? "can't install ${HASH_HOOK}"
+
+    deploy_limine
+}
+
+
+install_entry_tool() {
+    #
+    # Build and install limine-entry-tool with yay (runs as the normal user,
+    # yay calls sudo pacman itself). Step of the Limine section.
+    #
+    action_require_pacman_ready
+    action_request_permission 'to install AUR packages with yay'
+    action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$AUR_ENTRY_TOOL")$(gum style --faint ' (may take a few minutes)')"  \
+        "yay -S --needed --noconfirm ${AUR_ENTRY_TOOL}"                                                                                                 \
+        'done'
+    assert $? "can't install ${AUR_ENTRY_TOOL}"
+}
+
+
+deploy_limine() {
+    #
+    # Run limine-install: pre-hooks (reset, hash), a fresh binary plus the
+    # pristine limine_x64.bak, post-hooks (enroll the config checksum, sign).
+    # Then save the binary to the sbctl database and check the result.
+    # Step of the Limine section.
+    #
+    action_request_permission 'to deploy Limine'
+
+    action_run "Run ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" 'limine-install --no-efi-register')"  \
+        'as_root limine-install --no-efi-register'                                                                  \
+        'done'
+    assert $? 'limine-install failed'
+
+    # sbctl reports the file as already signed, which is correct
+    action_run "Save ${STYLE_CLR}${LIMINE_EFI##*/}${STYLE_DIM} to the sbctl database"   \
+        "as_root sbctl sign -s '$LIMINE_EFI'"                                          \
+        'done'
+    assert $? "can't add ${LIMINE_EFI} to the sbctl database"
+
+    action_run "Pristine backup ${STYLE_CLR}${LIMINE_EFI_BACKUP##*/}"   \
+        "as_root test -f '$LIMINE_EFI_BACKUP'"                         \
+        'present'                                                      \
+        'missing'
+    assert $? "${LIMINE_EFI_BACKUP} missing - limine-install did not finish its run"
+
+    # Path A (UKI from NVRAM) still boots without hashes, only snapshots fail
+    export -f has_current_hashes
+    if ! action_run 'BLAKE2B hashes on //Current paths'   \
+                    "has_current_hashes '$LIMINE_CONF'"   \
+                    'present'                             \
+                    'missing'; then
+        printf_action "%b ${STYLE_DIM}snapshot boot will panic under Secure Boot - check ${STYLE_CLR}${HASH_HOOK}${STYLE_CLR}\n" \
+            "$(bullet_warning)"
+    fi
+}
+
+
+verify_signatures() {
+    #
+    # Check that every EFI binary the firmware loads is signed. Exits on a
+    # missing signature - enforcing Secure Boot would make it unbootable.
+    #
+    printf_section "Verifying Signatures\n"
+
+    action_request_permission 'to run sbctl verify'
+
+    local files=("$UKI_PATH" "$LIMINE_EFI")
+    [ "$SHELL_ACTION" = 'sign' ] && files+=("$SHELL_EFI")
+
+    local file failed=false
+    export -f is_sbctl_signed
+    for file in "${files[@]}"; do
+        action_run "Signature ${STYLE_CLR}${file}" "is_sbctl_signed '$file'" 'signed' 'not signed' \
+            || failed=true
+    done
+
+    if [ "$failed" = true ]; then
+        printf_error "unsigned boot binaries - don't enforce Secure Boot, check sbctl verify\n"
+        exit 1
+    fi
+}
+
+
+run_secureboot_stage() {
+    #
+    # Keys, signing and Limine. Ends by asking the user to enforce Secure
+    # Boot in firmware and re-run the script for the TPM stage.
+    #
+    select_shell_action || return 0
+
+    printf_action 'Proceed? '
+    ask_yn || return 0
+
+    enroll_secure_boot_keys
+    sign_boot_chain
+    set_up_limine
+    verify_signatures
+
+    printf_warning "back up ${SBCTL_KEYS_DIR} to offline storage - without it nothing new can be signed\n"
+    printf_info "reboot into firmware setup (F2), set Administer Secure Boot → Enforce Secure Boot → Enabled, then re-run configure-tpm\n"
+}
+
+
+verify_tpm_prerequisites() {
+    #
+    # Checks for the TPM stage: the LUKS partition behind cryptroot and the
+    # crypttab line from configure-boot. Sets CRYPT_PART.
+    #
+    printf_section "Verifying TPM Prerequisites\n"
+
+    action_request_permission 'to inspect the LUKS volume'
+
+    CRYPT_PART=$(detect_luks_partition)
+    if ! action_run "LUKS partition of ${STYLE_CLR}${CRYPT_NAME}" "[ -n '$CRYPT_PART' ]" "$CRYPT_PART" 'not found'; then
+        printf_error "can't find the partition behind /dev/mapper/${CRYPT_NAME}\n"
+        exit 1
+    fi
+
+    if ! action_run "Entry ${STYLE_CLR}${CRYPT_NAME}${STYLE_DIM} in ${STYLE_CLR}${CRYPTTAB}"   \
+                    "as_root grep -qE '^${CRYPT_NAME}[[:space:]]' '$CRYPTTAB'"               \
+                    'present'                                                                \
+                    'missing'; then
+        printf_error "${CRYPTTAB} has no ${CRYPT_NAME} line - run configure-boot first\n"
+        exit 1
+    fi
+}
+
+
+select_tpm_steps() {
+    #
+    # Ask about re-enrolling an existing TPM2 token and about a recovery key.
+    # Sets WANT_TPM_ENROLL and WANT_RECOVERY_KEY.
+    #
+    if has_luks_token "$CRYPT_PART" 'systemd-tpm2'; then
+        printf_action "%b ${STYLE_DIM}TPM2 token already enrolled. Replace it? ${STYLE_CLR}" "$(bullet_info)"
+        ask_yn || WANT_TPM_ENROLL=false
+    fi
+
+    if has_luks_token "$CRYPT_PART" 'systemd-recovery'; then
+        printf_action "%b ${STYLE_DIM}recovery key already enrolled${STYLE_CLR}\n" "$(bullet_info)"
+    else
+        printf_action 'Enroll a recovery key? '
+        ask_yn && WANT_RECOVERY_KEY=true
+    fi
+    return 0
+}
+
+
+read_luks_passphrase() {
+    #
+    # Read the current LUKS passphrase into LUKS_PASSPHRASE and test it.
+    # Returns 1 on cancel, exits on a wrong passphrase.
+    #
+    local title
+    title=$(printf_action "LUKS passphrase for ${STYLE_CLR}${CRYPT_PART}")
+
+    LUKS_PASSPHRASE=$(gum input --password                                 \
+                                --no-show-help                             \
+                                --placeholder 'enter the current passphrase' \
+                                --prompt "${title} $(gum style --foreground "$GUM_WHITE" '>') ") || return 1
+
+    printf '%s' "$LUKS_PASSPHRASE" \
+        | as_root cryptsetup open --test-passphrase --key-file=- "$CRYPT_PART" &>> "$LOG_FILE"
+    assert $? 'wrong LUKS passphrase'
+
+    action_run "LUKS passphrase for ${STYLE_CLR}${CRYPT_PART}" '' 'accepted'
+}
+
+
+create_pcr_signing_key() {
+    #
+    # Install ukify and its config, then generate the PCR 11 signing keypair.
+    # An existing private key is kept - a new one needs a TPM re-enrollment.
+    #
+    printf_section "Creating PCR Signing Key\n"
+
+    action_require_package 'systemd-ukify'
+
+    action_request_permission "to install ${UKI_CONF}"
+    action_install_file "$UKI_CONF" "$UKI_CONF_URL" "$(check_sudo)"
+
+    if as_root test -f "$PCR_PRIVATE_KEY"; then
+        action_run "PCR signing key ${STYLE_CLR}${PCR_PRIVATE_KEY}" '' 'present'
+        return 0
+    fi
+
+    action_run "Generate ${STYLE_CLR}PCR signing keypair"       \
+        "as_root ukify genkey --config='$UKI_CONF'"            \
+        'done'
+    assert $? 'ukify genkey failed'
+}
+
+
+rebuild_uki() {
+    #
+    # Add tpm2-device=auto to crypttab.initramfs, rebuild the UKI with the PCR
+    # signature and the tpm2-tss libraries, check the result, then refresh the
+    # //Current hashes and the enrolled Limine checksum.
+    #
+    printf_section "Rebuilding the UKI\n"
+
+    action_request_permission 'to rebuild the UKI'
+
+    export -f add_tpm_to_crypttab
+    action_run "Add ${STYLE_CLR}tpm2-device=auto${STYLE_DIM} to ${STYLE_CLR}${CRYPTTAB}"   \
+        "add_tpm_to_crypttab '$CRYPTTAB' '$CRYPT_NAME'"                                   \
+        'done'
+    assert $? "can't update ${CRYPTTAB}"
+
+    action_run "Run ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" 'mkinitcpio -P')"   \
+        'as_root mkinitcpio -P'                                                                   \
+        'done'
+    assert $? 'mkinitcpio failed'
+
+    action_run "PCR signature ${STYLE_CLR}.pcrsig${STYLE_DIM} in the UKI"   \
+        "as_root ukify inspect '$UKI_PATH' | grep -q '^\.pcrsig'"           \
+        'present'                                                           \
+        'missing'
+    assert $? "the UKI has no .pcrsig section - check ${UKI_CONF}"
+
+    export -f is_sbctl_signed
+    action_run "Signature ${STYLE_CLR}${UKI_PATH}" "is_sbctl_signed '$UKI_PATH'" 'signed' 'not signed'
+    assert $? "the rebuilt UKI is not signed - it won't boot under Secure Boot"
+
+    action_run "Run ${STYLE_CLR}limine-snapper-sync" 'as_root limine-snapper-sync' 'done'
+    assert $? 'limine-snapper-sync failed'
+}
+
+
+enroll_luks_keys() {
+    #
+    # Enroll the TPM2 key (PCR 7 + signed PCR 11) and the recovery key, as
+    # selected. The passphrase is piped from the printf builtin and never
+    # enters an action_run command line.
+    #
+    printf_section "Enrolling LUKS Keys\n"
+
+    action_request_permission 'to enroll LUKS keys'
+
+    if [ "$WANT_TPM_ENROLL" = true ]; then
+        enroll_tpm_key
+    else
+        action_run 'TPM2 key' '' 'kept'
+    fi
+
+    if [ "$WANT_RECOVERY_KEY" = true ]; then
+        enroll_recovery_key
+    fi
+
+    unset LUKS_PASSPHRASE
+}
+
+
+enroll_tpm_key() {
+    #
+    # Seal a new key in the TPM under "PCR 7 has today's value and PCR 11 has
+    # a value signed by the PCR key". Replaces an existing TPM2 slot.
+    # Step of the "Enrolling LUKS Keys" section.
+    #
+    local wipe=()
+    has_luks_token "$CRYPT_PART" 'systemd-tpm2' && wipe=('--wipe-slot=tpm2')
+
+    printf '%s' "$LUKS_PASSPHRASE"                          \
+        | as_root systemd-cryptenroll                       \
+              --unlock-key-file=/dev/stdin                  \
+              "${wipe[@]}"                                  \
+              --tpm2-device=auto                            \
+              --tpm2-pcrs=7                                 \
+              --tpm2-public-key="$PCR_PUBLIC_KEY"           \
+              --tpm2-public-key-pcrs=11                     \
+              "$CRYPT_PART" &>> "$LOG_FILE"
+    assert $? 'TPM2 enrollment failed'
+
+    action_run "Enroll TPM2 key ${STYLE_DIM}(PCR 7 + signed PCR 11)" '' 'done'
+
+    export -f has_luks_token
+    action_run "Token ${STYLE_CLR}systemd-tpm2${STYLE_DIM} in the LUKS header"   \
+        "has_luks_token '$CRYPT_PART' systemd-tpm2"                              \
+        'present'                                                                \
+        'missing'
+    assert $? 'no systemd-tpm2 token after enrollment'
+}
+
+
+enroll_recovery_key() {
+    #
+    # Enroll a recovery key in its own keyslot. systemd-cryptenroll prints the
+    # key and its QR code straight to the terminal, never to the log.
+    # Step of the "Enrolling LUKS Keys" section.
+    #
+    printf_action "%b ${STYLE_DIM}recovery key below - store it off the laptop, it is shown only once${STYLE_CLR}\n" \
+        "$(bullet_warning)"
+    printf '\n'
+
+    printf '%s' "$LUKS_PASSPHRASE" \
+        | as_root systemd-cryptenroll --unlock-key-file=/dev/stdin --recovery-key "$CRYPT_PART"
+    assert $? 'recovery key enrollment failed'
+
+    printf '\n'
+    action_run 'Enroll recovery key' '' 'done'
+}
+
+
+run_tpm_stage() {
+    #
+    # PCR signing key, UKI rebuild and LUKS enrollment. Every question and the
+    # passphrase come before the first change.
+    #
+    verify_tpm_prerequisites
+    select_tpm_steps
+
+    printf_action 'Proceed? '
+    ask_yn || return 0
+
+    if [ "$WANT_TPM_ENROLL" = true ] || [ "$WANT_RECOVERY_KEY" = true ]; then
+        read_luks_passphrase || return 0
+    fi
+
+    create_pcr_signing_key
+    rebuild_uki
+    enroll_luks_keys
+
+    printf_warning "back up ${PCR_PRIVATE_KEY} offline - it can sign any PCR 11 value\n"
+    printf_info "reboot - the UKI and Limine → UKI must unlock without a passphrase, a snapshot must still ask for it\n"
+}
+
+
+main() {
+
+    ## Refuse to run as root
+    # yay / makepkg cannot build as root; privileged steps use as_root instead.
+    if [ "$EUID" -eq 0 ]; then
+        printf_error "%b\n" 'this script must be run as a non-root user (AUR tools cannot build as root)'
+        exit 1
+    fi
+
+    ## Init
+
+    action_start_tui
+
+    ## Pre-flight
+
+    verify_prerequisites
+    action_require_packages --title 'Installing Required Packages' 'tpm2-tss' 'sbctl' 'jq'
+    detect_stage
+
+    ## Stage
+
+    case "$STAGE" in
+        setup)      printf_info "reboot into firmware setup (F2), set Administer Secure Boot → Erase all Secure Boot Settings → Enabled, then re-run configure-tpm\n" ;;
+        secureboot) run_secureboot_stage ;;
+        tpm)        run_tpm_stage ;;
+    esac
+
+    return 0
+}
+
+
+main "$@"

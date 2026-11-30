@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Refresh the BLAKE2B "#hash" suffix on the paths Limine loads by itself
+# (kernel_path, module_path, term_font). Stops at the snapshot list, which
+# limine-snapper-sync owns. The UKI and shell use "path:" and stay untouched.
+set -euo pipefail
+
+esp=/boot
+conf=$esp/limine.conf
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+pattern='^([[:space:]]*(kernel_path|module_path|term_font):[[:space:]]*boot\(\):)(/[^#[:space:]]+)(#[0-9a-fA-F]*)?[[:space:]]*$'
+in_snapshots=0
+
+while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line =~ ^[[:space:]]*//\+?Snapshots ]] && in_snapshots=1
+    if ((!in_snapshots)) && [[ $line =~ $pattern ]] && [[ -f $esp${BASH_REMATCH[3]} ]]; then
+        hash=$(b2sum "$esp${BASH_REMATCH[3]}")
+        line="${BASH_REMATCH[1]}${BASH_REMATCH[3]}#${hash%% *}"
+    fi
+    printf '%s\n' "$line"
+done <"$conf" >"$tmp"
+
+cmp -s "$tmp" "$conf" || cat "$tmp" >"$conf"
