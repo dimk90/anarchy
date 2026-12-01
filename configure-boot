@@ -22,6 +22,11 @@ set +o errexit # disable exit on non-zero exit code
 # Cryptsetup mapper name (must match configure-disk)
 CRYPT_NAME='cryptroot'
 
+# sd-encrypt copies the x-initrd.attach lines of CRYPTTAB into the initramfs.
+# A leftover CRYPTTAB_LEGACY (deprecated since mkinitcpio 42) wins over them.
+CRYPTTAB='/etc/crypttab'
+CRYPTTAB_LEGACY='/etc/crypttab.initramfs'
+
 # mkinitcpio HOOKS line — systemd-flavor for sd-encrypt + TPM later.
 # Replaces the Arch default: udev->systemd, keymap+consolefont->sd-vconsole,
 # encrypt->sd-encrypt, fsck removed (useless for btrfs).
@@ -44,6 +49,29 @@ EDK2_SHELL_LABEL='UEFI Shell'
 
 
 ## Routines
+
+
+# shellcheck disable=SC2329
+set_crypttab_line() {
+    #
+    # Replace the line of a mapper name in a crypttab, or append it when
+    # missing. Other entries stay. Idempotent.
+    #
+    # Parameters:
+    #   $1 - file - crypttab path.
+    #   $2 - name - mapper name of the line.
+    #   $3 - line - full crypttab line.
+    #
+    # Example:
+    #   set_crypttab_line '/etc/crypttab' 'cryptroot' 'cryptroot  UUID=...  none  luks,x-initrd.attach'
+    #
+    local file="$1"
+    local name="$2"
+    local line="$3"
+
+    remove_line "$file" "^${name}[[:space:]]" "$(check_sudo)" || return 1
+    printf '%s\n' "$line" | as_root tee -a "$file" > /dev/null
+}
 
 
 is_intel_cpu() {
@@ -176,19 +204,14 @@ update_mkinitcpio_hooks() {
 
 write_cmdline() {
     #
-    # Generate /etc/kernel/cmdline with the LUKS UUID baked in.
+    # Generate /etc/kernel/cmdline.
     # mkinitcpio embeds it into the UKI's .cmdline PE section.
+    # No rd.luks.* here: the crypttab line unlocks the root, and rd.luks.*
+    # would restrict the initramfs to the devices it names.
     #
-    local part="$1"
-
     printf_section "Writing kernel cmdline\n"
 
-    local part_uuid
-    part_uuid=$(as_root blkid -s UUID -o value "$part" 2>>"$LOG_FILE")
-    assert $? "can't read UUID for $part"
-    [ -z "$part_uuid" ] && assert 1 "no UUID found for $part"
-
-    local cmdline="rd.luks.name=${part_uuid}=${CRYPT_NAME} root=/dev/mapper/${CRYPT_NAME} rootflags=subvol=@ rw"
+    local cmdline="root=/dev/mapper/${CRYPT_NAME} rootflags=subvol=@ rw"
 
     action_request_permission 'for writing /etc/kernel/cmdline'
 
@@ -206,25 +229,41 @@ write_cmdline() {
 
 write_crypttab() {
     #
-    # Generate /etc/crypttab.initramfs read by sd-encrypt at boot.
+    # Write the root line to /etc/crypttab. x-initrd.attach makes sd-encrypt
+    # copy it into the initramfs. Backs up and removes a legacy
+    # /etc/crypttab.initramfs, which sd-encrypt would read instead.
     # Format: <name> <source> <keyfile> <options>
     #
     local part="$1"
 
-    printf_section "Writing crypttab.initramfs\n"
+    printf_section "Writing crypttab\n"
 
     local part_uuid
     part_uuid=$(as_root blkid -s UUID -o value "$part" 2>>"$LOG_FILE")
     assert $? "can't read UUID for $part"
     [ -z "$part_uuid" ] && assert 1 "no UUID found for $part"
 
-    local line="${CRYPT_NAME}  UUID=${part_uuid}  none  luks"
+    local line="${CRYPT_NAME}  UUID=${part_uuid}  none  luks,x-initrd.attach"
 
-    action_request_permission 'for writing /etc/crypttab.initramfs'
-    action_run "Write ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" '/etc/crypttab.initramfs')"  \
-        "echo '${line}' | as_root tee /etc/crypttab.initramfs > /dev/null"                \
+    action_request_permission "for writing ${CRYPTTAB}"
+
+    if file_exists "$CRYPTTAB_LEGACY" "$(check_sudo)"; then
+        local backup_name
+        backup_name=$(backup_file "$CRYPTTAB_LEGACY" "$(check_sudo)")
+        assert $? "can't backup ${CRYPTTAB_LEGACY}"
+        action_run "Backup created: ${STYLE_CLR}${backup_name}"
+
+        action_run "Remove deprecated ${STYLE_CLR}${CRYPTTAB_LEGACY}"   \
+            "$(check_sudo) rm -f '${CRYPTTAB_LEGACY}'"                  \
+            'done'
+        assert $? "can't remove ${CRYPTTAB_LEGACY}"
+    fi
+
+    export -f set_crypttab_line
+    action_run "Write ${STYLE_CLR}${CRYPT_NAME}${STYLE_DIM} to ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$CRYPTTAB")"  \
+        "set_crypttab_line '${CRYPTTAB}' '${CRYPT_NAME}' '${line}'"                                                         \
         'done'
-    assert $? "can't write /etc/crypttab.initramfs"
+    assert $? "can't write ${CRYPTTAB}"
 }
 
 
@@ -444,7 +483,7 @@ main() {
     ## UKI
 
     if has_choice "$choices" 'uki'; then
-        # LUKS partition is needed for cmdline + crypttab.initramfs
+        # LUKS partition is needed for crypttab
         printf_section "Detect LUKS partition\n"
         local crypt_part
         crypt_part=$(detect_luks_partition)
@@ -460,7 +499,7 @@ main() {
 
         install_microcode
         update_mkinitcpio_hooks
-        write_cmdline           "$crypt_part"
+        write_cmdline
         write_crypttab          "$crypt_part"
         install_preset
         build_uki

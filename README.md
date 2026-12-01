@@ -59,11 +59,11 @@ Btrfs is mounted with `noatime,ssd,discard=async,commit=120,compress=zstd:1,spac
 ### boot ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
 Set up UEFI boot for an encrypted Arch install. Both targets are selectable:
-a Unified Kernel Image (UKI) with the LUKS UUID baked into
-`/etc/kernel/cmdline`, and an EDK2 UEFI Shell entry for low-level diagnostics. Must be run
+a Unified Kernel Image (UKI) that unlocks the LUKS root from
+`/etc/crypttab`, and an EDK2 UEFI Shell entry for low-level diagnostics. Must be run
 from inside the chroot with the ESP mounted at `/boot`. The script
 switches `mkinitcpio` to systemd-flavor HOOKS, writes
-`/etc/kernel/cmdline` and `/etc/crypttab.initramfs`, builds the UKI via
+`/etc/kernel/cmdline` and the `x-initrd.attach` root line in `/etc/crypttab`, builds the UKI via
 `mkinitcpio -P`, and registers entries in NVRAM via `efibootmgr`:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-boot | bash
@@ -102,6 +102,26 @@ Limine theme (monochrome HiDPI menu with a selectable bitmap font) is optional.
 Only `root` snapshots boot through Limine, so deselecting that target skips
 the whole bootloader half — a `home`-only run needs neither UEFI, nor a UKI,
 nor `yay`, and configures just snapper plus its timers.
+
+### tpm ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Set up Secure Boot with own `sbctl` keys and unlock the LUKS volume through the
+TPM2 without a passphrase. The script reads the Secure Boot state and runs the matching
+stage, so it is run several times with firmware changes in between:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/configure-tpm | bash
+```
+
+1. **Setup Mode**: the firmware has no own keys yet. The script asks to erase
+   the Secure Boot settings in firmware setup and re-run.
+2. **Secure Boot**: creates and enrolls the keys signs the UKI, and sets up Limine under Secure Boot with
+   `limine-entry-tool`. Then asks to enforce Secure Boot in firmware setup and re-run.
+3. **TPM**: creates a PCR 11 signing key with `ukify`, adds
+   `tpm2-device=auto` to `/etc/crypttab`, rebuilds the signed UKI,
+   and enrolls a TPM2 key bound to PCR 7 and signed PCR 11.
+
+Requires UEFI, a TPM2, the UKI from `configure-boot`, Limine from `configure-snapshots`, and
+`yay` (`install-yay`). Must be run as a non-root user.
 
 ### user ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 

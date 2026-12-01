@@ -56,7 +56,10 @@ PCR_PUBLIC_KEY='/etc/systemd/tpm2-pcr-public-key.pem'
 
 # LUKS volume (must match configure-disk and configure-boot)
 CRYPT_NAME='cryptroot'
-CRYPTTAB='/etc/crypttab.initramfs'
+CRYPTTAB='/etc/crypttab'
+
+# Deprecated since mkinitcpio 42 - if present, sd-encrypt reads it instead of CRYPTTAB
+CRYPTTAB_LEGACY='/etc/crypttab.initramfs'
 
 # Asset URLs (served by the GitHub Pages site)
 BASE_URL='https://dimk90.github.io/anarchy'
@@ -245,7 +248,7 @@ add_tpm_to_crypttab() {
     #   $2 - name - mapper name of the line to change.
     #
     # Example:
-    #   add_tpm_to_crypttab '/etc/crypttab.initramfs' 'cryptroot'
+    #   add_tpm_to_crypttab '/etc/crypttab' 'cryptroot'
     #
     local file="$1"
     local name="$2"
@@ -550,8 +553,9 @@ run_secureboot_stage() {
 
 verify_tpm_prerequisites() {
     #
-    # Checks for the TPM stage: the LUKS partition behind cryptroot and the
-    # crypttab line from configure-boot. Sets CRYPT_PART.
+    # Checks for the TPM stage: the LUKS partition behind cryptroot, no
+    # deprecated crypttab.initramfs and the x-initrd.attach crypttab line
+    # from configure-boot. Sets CRYPT_PART.
     #
     printf_section "Verifying TPM Prerequisites\n"
 
@@ -563,11 +567,19 @@ verify_tpm_prerequisites() {
         exit 1
     fi
 
-    if ! action_run "Entry ${STYLE_CLR}${CRYPT_NAME}${STYLE_DIM} in ${STYLE_CLR}${CRYPTTAB}"   \
-                    "as_root grep -qE '^${CRYPT_NAME}[[:space:]]' '$CRYPTTAB'"               \
-                    'present'                                                                \
+    if ! action_run "Deprecated ${STYLE_CLR}${CRYPTTAB_LEGACY}"   \
+                    "! as_root test -e '$CRYPTTAB_LEGACY'"         \
+                    'absent'                                      \
+                    'present'; then
+        printf_error "${CRYPTTAB_LEGACY} overrides ${CRYPTTAB} - run configure-boot again to migrate\n"
+        exit 1
+    fi
+
+    if ! action_run "Entry ${STYLE_CLR}${CRYPT_NAME}${STYLE_DIM} in ${STYLE_CLR}${CRYPTTAB}"                  \
+                    "as_root grep -qE '^${CRYPT_NAME}[[:space:]].*x-initrd\.attach' '$CRYPTTAB'"           \
+                    'present'                                                                               \
                     'missing'; then
-        printf_error "${CRYPTTAB} has no ${CRYPT_NAME} line - run configure-boot first\n"
+        printf_error "${CRYPTTAB} has no ${CRYPT_NAME} line with x-initrd.attach - run configure-boot first\n"
         exit 1
     fi
 }
@@ -640,7 +652,7 @@ create_pcr_signing_key() {
 
 rebuild_uki() {
     #
-    # Add tpm2-device=auto to crypttab.initramfs, rebuild the UKI with the PCR
+    # Add tpm2-device=auto to crypttab, rebuild the UKI with the PCR
     # signature and the tpm2-tss libraries, check the result, then refresh the
     # //Current hashes and the enrolled Limine checksum.
     #
