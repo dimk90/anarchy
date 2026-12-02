@@ -5,11 +5,11 @@
 
 Highly disorganized personal configs and install scripts for Arch Linux.  
 
-> [!Note]
-> Badges next to each heading list the distros the script is *tested* on.
+
+[![Open Aliases List](https://img.shields.io/badge/Open-Aliases_List-1793D1?style=for-the-badge)](doc/ALIASES.md)
 
 > [!Note]
-> All aliases the scripts install are listed in [doc/ALIASES.md](doc/ALIASES.md).
+> Badges next to each heading list the distros the script is *tested* on.
 
 
 ## Configs
