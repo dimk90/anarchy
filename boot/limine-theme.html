@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Limine Theme Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #15171a; --panel: #1d2024; --line: #2c3036; --text: #d6d9dd; --dim: #8a9099; --accent: #20b0f0;
+    --fit-height: 70vh;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  header { padding: 12px 20px; border-bottom: 1px solid var(--line);
+           display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 36px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; line-height: 30px; }
+  header .group { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+  header .field { display: flex; flex-direction: column; gap: 3px; }
+  header .field > span { color: var(--dim); font-size: 12px; }
+  header select, header input[type=text], header input[type=number] { height: 30px; }
+  header .check { height: 30px; display: flex; align-items: center; gap: 6px; }
+  .combo { display: flex; gap: 6px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+  label { color: var(--text); white-space: nowrap; }
+  select, input[type=text], input[type=number], textarea, button {
+    background: #111316; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font: inherit;
+  }
+  button { cursor: pointer; padding: 5px 10px; }
+  button:hover { border-color: var(--accent); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .hint { color: var(--dim); font-size: 12px; }
+  .tip { position: relative; display: inline-flex; align-items: center; justify-content: center;
+         width: 15px; height: 15px; margin-left: 3px; border: 1px solid var(--dim); border-radius: 50%;
+         font-size: 10px; cursor: help; outline: none; }
+  .tip:hover, .tip:focus-within { color: var(--accent); border-color: var(--accent); }
+  /* Starts at the icon so the pointer can move into it without closing it */
+  .tip-box { display: none; position: absolute; top: 100%; left: -10px; z-index: 10; width: 440px;
+             padding: 14px 12px 10px; background: var(--panel); border: 1px solid var(--line);
+             border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+             color: var(--text); font-size: 12px; line-height: 1.5; cursor: auto; }
+  .tip:hover .tip-box, .tip:focus-within .tip-box { display: block; }
+  .cmd-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  .cmd-row code { flex: 1; padding: 4px 6px; background: #111316; border: 1px solid var(--line);
+                  border-radius: 4px; user-select: all; white-space: nowrap; }
+  .cmd-row .copy { padding: 3px 10px; font-size: 12px; }
+  #screen-wrap { background: #000; border: 1px solid var(--line); border-radius: 4px; overflow: auto;
+                 max-height: var(--fit-height); display: flex; }
+  #screen { display: block; outline: none; margin: auto; flex: none; }
+  #screen.fit { max-width: 100%; max-height: calc(var(--fit-height) - 2px); flex: initial; }
+  #screen:not(.fit) { image-rendering: pixelated; }
+  #screen:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+
+  .colour { display: grid; grid-template-columns: 34px 78px 20px 1fr; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+  .colour:first-of-type { border-top: 0; }
+  .colour input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+  .colour input[type=text] { width: 78px; font-family: ui-monospace, monospace; }
+  .colour .key { font-family: ui-monospace, monospace; font-size: 13px; }
+  .colour .note { color: var(--dim); font-size: 12px; }
+  .swatch { width: 20px; height: 20px; border-radius: 3px; border: 1px solid var(--line); visibility: hidden; }
+  body.vga .swatch { visibility: visible; }
+  .unused .key { color: var(--dim); }
+  body.vga .fb-only { opacity: .45; }
+  .bad { border-color: #d04040 !important; }
+
+  .palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 10px; }
+  .palette div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--dim); }
+  .palette input[type=color] { width: 100%; height: 26px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+  .palette input[type=text] { width: 100%; font: 11px ui-monospace, monospace; padding: 2px; text-align: center; }
+
+  textarea { width: 100%; font: 12px/1.45 ui-monospace, monospace; white-space: pre; resize: none; overflow-y: hidden; overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Limine Theme Editor</h1>
+  <div class="group">
+    <div class="field"><span>Mode</span>
+      <select id="mode">
+        <option value="fb">Framebuffer - 24-bit, exact</option>
+        <option value="vga">Fallback text console - 16 VGA colours</option>
+      </select>
+    </div>
+    <div class="field">
+      <span>Resolution
+        <span class="tip" tabindex="0">?
+          <span class="tip-box">
+            Without <code>interface_resolution</code> Limine uses the display's native resolution
+            (from its EDID). If the firmware has no graphics mode of that size, it keeps the firmware's
+            current mode. To get the native resolution, run in Linux on that machine - the first
+            mode of each connected display is its native one:
+            <span class="cmd-row">
+              <code id="resolution-cmd">grep -m1 . /sys/class/drm/card*-*/modes</code>
+              <button type="button" class="copy" data-copy="resolution-cmd">Copy</button>
+            </span>
+          </span>
+        </span>
+      </span>
+      <div class="combo">
+        <select id="resolution-select">
+          <option>1366x768</option><option>1920x1080</option><option>1920x1200</option>
+          <option>2560x1440</option><option selected>2560x1600</option><option>2880x1800</option>
+          <option>3840x2160</option><option>3840x2400</option><option value="custom">Custom…</option>
+        </select>
+        <input type="text" id="resolution" value="2560x1600" placeholder="WxH" style="width:100px" hidden>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="fit" checked> Fit</label>
+  </div>
+  <div class="group">
+    <div class="field" title="limine-snapper-sync entries under Arch Linux / Snapshots"><span>Snapshots</span>
+      <input type="number" id="snapshots" min="0" max="40" value="20" style="width:64px">
+    </div>
+    <label class="check" title="Shown until any key is pressed, only while a bootable entry is selected">
+      <input type="checkbox" id="countdown" checked> Countdown</label>
+    <label class="check" title="Shown when the firmware supports reboot to setup">
+      <input type="checkbox" id="fw-setup" checked> Firmware Setup</label>
+    <label class="check" title="Shown only when shellx64.efi is found and Secure Boot is off">
+      <input type="checkbox" id="uefi-shell"> UEFI Shell</label>
+  </div>
+  <div class="group">
+    <div class="field"><span>term_font</span>
+      <select id="font">
+        <option value="spleen-8x16.bin">spleen-8x16.bin</option>
+        <option value="terminus-8x16.bin">terminus-8x16.bin</option>
+        <option value="profont-8x16.bin">profont-8x16.bin</option>
+      </select>
+    </div>
+    <div class="field" title="XxY, each 1-8. Auto = key absent: 2x2 from 2560x1440, 4x4 from 5120x2880">
+      <span>term_font_scale</span>
+      <div class="combo">
+        <select id="scale-select">
+          <option value="">auto</option><option>1x1</option><option>2x1</option><option>1x2</option>
+          <option>2x2</option><option>3x2</option><option>4x2</option><option>3x3</option>
+          <option>4x3</option><option>4x4</option><option value="custom">Custom…</option>
+        </select>
+        <input type="text" id="scale" placeholder="XxY" style="width:56px" hidden>
+      </div>
+    </div>
+    <div class="field" title="The header line above the help lines"><span>interface_branding</span>
+      <div class="combo">
+        <select id="branding-mode">
+          <option value="hidden">Hidden (empty value)</option>
+          <option value="default">Limine version (key absent)</option>
+          <option value="custom">Custom text…</option>
+        </select>
+        <input type="text" id="branding" style="width:170px" hidden>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<div>
+  <section>
+    <h2>Boot Menu <span class="hint" id="geometry" style="text-transform:none;letter-spacing:0;font-weight:400;margin-left:8px"></span></h2>
+    <div id="screen-wrap"><canvas id="screen" class="fit" tabindex="0"></canvas></div>
+    <p class="hint">Click the menu, then use ↑ ↓ ← → Enter (or h j k l). Any key stops the countdown, like in Limine.
+      Layout follows <code>boot/limine.conf</code> after <code>limine-snapper-sync</code> and the flatten hook. Hover the header controls for details.</p>
+  </section>
+
+  <section>
+    <h2>Conf</h2>
+    <div class="row">
+      <button id="copy">Copy</button>
+      <button id="download">Download</button>
+      <button id="apply">Load From Text</button>
+      <button id="open">Open File…</button>
+      <button id="reset">Reset</button>
+      <input type="file" id="file" accept=".conf,text/plain" hidden>
+    </div>
+    <textarea id="conf" spellcheck="false"></textarea>
+    <p class="hint" id="conf-status">Generated from the loaded conf - comments and order are kept.
+      Paste a conf here and press "Load From Text" to edit it.</p>
+  </section>
+</div>
+
+<div>
+  <section>
+    <h2>Colours</h2>
+    <div id="colours"></div>
+    <p class="hint">Gray keys have no visible effect on this menu. An empty field removes the key.
+      In fallback mode the swatch shows the VGA colour really used.</p>
+  </section>
+
+  <section class="fb-only">
+    <h2>Palette</h2>
+    <div class="hint">term_palette - normal colours 0-7</div>
+    <div class="palette" id="palette"></div>
+    <div class="hint">term_palette_bright - bright colours 0-7</div>
+    <div class="palette" id="palette-bright"></div>
+    <p class="hint">The menu only uses normal colour 6 (cyan), for the entry comment at the bottom.</p>
+  </section>
+</div>
+</main>
+
+<!-- Fallback copy of boot/limine-theme.conf, used when fetch() is not possible (file://) -->
+<script type="text/plain" id="embedded-conf">
+
+# === Theme ===
+
+# Preview and edit in boot/limine-theme.html
+
+# empty value hides the "Limine X.Y.Z" header
+interface_branding:
+# Console font - Spleen (raw CP437 8x16, see font/limine/), scaled 2x for HiDPI
+term_font: boot():/spleen-8x16.bin
+term_font_size: 8x16
+term_font_scale: 2x2
+
+# Monochrome - black screen, gray text, white hints
+#   term_background   screen background, also the selected entry text
+#   term_foreground   menu text, also the selected entry bar (reverse video)
+#   term_palette      ANSI colours 0-7 - the menu uses only 6 (cyan) for the
+#                     entry comment (e.g. the snapshot description), the rest
+#                     keep the disabled entry editor monochrome
+# backdrop, term_*_bright and term_palette_bright are left out - the menu never
+# uses them (backdrop only fills around a centered wallpaper)
+term_background: 000000
+term_foreground: 707070
+term_palette: 000000;707070;707070;707070;707070;707070;707070;707070
+
+# Hint text - defaults are green/cyan, override for B&W:
+#   interface_help_colour          help keys (ARROWS/ENTER/S) and countdown text
+#                                  (default 00aa00 = green)
+#   interface_help_colour_bright   countdown number (default help colour + 0x55)
+#   interface_branding_colour      branding string (default 00aaaa = cyan)
+interface_help_colour: ffffff
+interface_help_colour_bright: 20b0f0
+interface_branding_colour: ffffff
+</script>
+
+<script>
+'use strict';
+
+// Raw Limine fonts from font/limine/ - 256 CP437 glyphs, 8x16, 1 byte per row
+const FONTS = {
+  "profont-8x16.bin": "AAAAAAAAAAAAAAAAAAAAAAAAfIKqgoK6koKCfAAAAAAAAHz+1v7+xu7+/nwAAAAAAAAAAGz+/v7+fDgQAAAAAAAAAAAYPH7/fjwYAAAAAAAAABg8PBha//9aGDwAAAAAAAAYGDx+//9+GBg8AAAAAAAAAAAAABg8PBgAAAAAAAD////////nw8Pn////////AAAAAAA8ZkJCZjwAAAAAAP//////w5m9vZnD//////8AAD4OGjJ4zMzMzHgAAAAAAAA8ZmZmZjwYfhgYAAAAAAAAfmZ+YGBgYGDgwAAAAAAAAH5mfmZmZmZmbuzAAAAAAAAAGNt+POc8ftsYAAAAAAAAAADA8Pz///zwwAAAAAAAAAAAAw8///8/DwMAAAAAAAAYPH4YGBgYfjwYAAAAAAAAZmZmZmZmZgBmZgAAAAAAAD5+3t5+Ph4eHh4AAAAAfMbGZvDYbDYezMbGfAAAAAAAAAAAAAAA/v7+/gAAAAAAABg8fhgYGH48GH4AAAAAAAAYPH4YGBgYGBgYAAAAAAAAGBgYGBgYGH48GAAAAAAAAAAAAAgM/v4MCAAAAAAAAAAAAAAgYP7+YCAAAAAAAAAAAADAwMDAwP4AAAAAAAAAAAAAACRm//9mJAAAAAAAAAAAABgYPDx+fv//AAAAAAAAAAD//35+PDwYGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBgYGBgYGAAYAAAAAABsbGxsAAAAAAAAAAAAAAAAAABs/mxs/mwAAAAAAAAAADAwePzw8Hg8PPx4MDAAAAAAAH/z9vx+P2/PxgAAAAAAAAB4zNjwYPDezH4AAAAAABgYGBgAAAAAAAAAAAAAAAAMGDBgYGBgYGBgMBgMAAAAYDAYDAwMDAwMDBgwYAAAAAAAMPx4ePwwAAAAAAAAAAAAAAAAADAw/DAwAAAAAAAAAAAAAAAAAAAAODgYMGAAAAAAAAAAAAB8AAAAAAAAAAAAAAAAAAAAAAA4OAAAAAAAAAYGDAwYGDAwYGDAwAAAAAAAfMbO3vbmxsZ8AAAAAAAAABh4GBgYGBgY/wAAAAAAAAB8xgYGDBgwYP4AAAAAAAAAfMYGBjwGBsZ8AAAAAAAAAAwcPGzM/gwMHgAAAAAAAAD+wMD8BgYGxnwAAAAAAAAAfMDA/MbGxsZ8AAAAAAAAAP4GBgwYMDAwMAAAAAAAAAB8xsbGfMbGxnwAAAAAAAAAfMbGxsZ+BgZ8AAAAAAAAAAAAODgAAAA4OAAAAAAAAAAAADg4AAAAODgYMGAAAAAABgwYMGAwGAwGAAAAAAAAAAAA/gAA/gAAAAAAAAAAAABgMBgMBgwYMGAAAAAAAAAAfMYGBgwYMAAwAAAAAAAAAHzG3vb23MDAfgAAAAAAAAA4OGxsxv7GxsYAAAAAAAAA/MbGxvzGxsb8AAAAAAAAAHzGwMDAwMDGfAAAAAAAAAD8xsbGxsbGxvwAAAAAAAAA/sDAwPzAwMD+AAAAAAAAAP7AwMD8wMDAwAAAAAAAAAB8xsDAzsbGxnwAAAAAAAAAxsbGxv7GxsbGAAAAAAAAAP8YGBgYGBgY/wAAAAAAAAAGBgYGBsbGxnwAAAAAAAAAxszY8ODw2MzGAAAAAAAAAMDAwMDAwMDA/gAAAAAAAADD5//b28PDw8MAAAAAAAAAxub23s7GxsbGAAAAAAAAAHzGxsbGxsbGfAAAAAAAAAD8xsbG/MDAwMAAAAAAAAAAfMbGxsbG9t58BgAAAAAAAPzGxsb8xsbGxgAAAAAAAAB8xsDAfAYGxnwAAAAAAAAA/xgYGBgYGBgYAAAAAAAAAMbGxsbGxsbGfAAAAAAAAADDw8NmZjw8GBgAAAAAAAAAw8PDw9vb/+fDAAAAAAAAAMbGxmw4OGzGxgAAAAAAAADDw8NmPBgYGBgAAAAAAAAA/gYMGDBgwMD+AAAAAAA8MDAwMDAwMDAwMDwAAAAAAGBgMDAYGAwMBgYDAwAAAHgYGBgYGBgYGBgYeAAAAAAAABg8ZgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAGAwGAAAAAAAAAAAAAAAAAAAAAAAAH7Gxs7edgAAAAAAAADAwMD8xsbGxvwAAAAAAAAAAAAAfMbAwMB+AAAAAAAAAAYGBn7GxsbGfgAAAAAAAAAAAAB8xv7AwH4AAAAAAAAAHDAweDAwMDAwAAAAAAAAAAAAAH7GxsbGfgYGfAAAAADAwMD8xsbGxsYAAAAAAAAAGAAAOBgYGBg8AAAAAAAAABgAADgYGBgYGBgYcAAAAADAwMDM2PD4zMYAAAAAAAAAOBgYGBgYGBg8AAAAAAAAAAAAAP7b29vb2wAAAAAAAAAAAADc9ubGxsYAAAAAAAAAAAAAfMbGxsZ8AAAAAAAAAAAAAPzGxsbG/MDAwAAAAAAAAAB+xsbGxn4GBgYAAAAAAAAA3PbgwMDAAAAAAAAAAAAAAH7AfAYG/AAAAAAAAAAwMDB4MDAwMBwAAAAAAAAAAAAAxsbGzt52AAAAAAAAAAAAAMbGbGw4OAAAAAAAAAAAAADb29vb234AAAAAAAAAAAAAxmw4OGzGAAAAAAAAAAAAAMbGxsbGfgYGfAAAAAAAAAD+DBgwYP4AAAAAHDAwMDAwMGAwMDAwMDAcAAAYGBgYGBgYGBgYGBgYAABwGBgYGBgYDBgYGBgYGHAAAAAAAAAAdtwAAAAAAAAAAAAAAAAQOGzGxsbG/gAAAAAAAAB8xsDAwMDAxnwYMAAAAAAAbAAAxsbGzt52AAAAAAAGDBgAAHzG/sDAfgAAAAAAGDxmAAB+xsbO3nYAAAAAAAAAbAAAfsbGzt52AAAAAABgMBgAAH7Gxs7edgAAAAAAADhsbDh+xsbO3nYAAAAAAAAAAAAAfMbAwMB+GDAAAAAYPGYAAHzG/sDAfgAAAAAAAABsAAB8xv7AwH4AAAAAAGAwGAAAfMb+wMB+AAAAAAAAAGwAADgYGBgYPAAAAAAAGDxmAAA4GBgYGDwAAAAAAGAwGAAAOBgYGBg8AAAAAGwAADg4bGzG/sbGxgAAAAA4bGw4OGxsxv7GxsYAAAAADBgw/sDAwPzAwMD+AAAAAAAAAAAAAHz2/vDwfgAAAAAAAAB+2NjY/NjY2N4AAAAAABg8ZgAAfMbGxsZ8AAAAAAAAAGwAAHzGxsbGfAAAAAAAYDAYAAB8xsbGxnwAAAAAABg8ZgAAxsbGzt52AAAAAABgMBgAAMbGxs7edgAAAAAAAABsAADGxsbGxn4GBnwAbAAAfMbGxsbGxsZ8AAAAAGwAAMbGxsbGxsbGfAAAAAAAAAAAMDB4/PDw8HwwMAAAAHDYwMD4wMDAxsz4AAAAAAAAw2Y8/xgY/xgYGAAAAAAAAPjMzMz6xs/GxsMAAAAAAAAOGxgYfhgYGBgYGNhwAAAGDBgAAH7Gxs7edgAAAAAABgwYAAA4GBgYGDwAAAAAAAYMGAAAfMbGxsZ8AAAAAAAGDBgAAMbGxs7edgAAAAAAAHbcAADc9ubGxsYAAAAAdtwAxub23s7GxsbGAAAAAD5mZmY+AAB+AAAAAAAAAAA8ZmZmPAAAfgAAAAAAAAAAAAAAGAAYMGDAwMZ8AAAAAAAAAAAA/sDAwAAAAAAAAAAAAAAAAAAA/gYGBgAAAAAAcDAwM34MGD57xgwfAAAAAHAwMDN+DBg2bt4fBgAAAAAAAAAMAAwMDAwMDAwAAAAAAAAAAAAAAGbMzMxmAAAAAAAAAAAAAADMZmZmzAAAAACIIogiiCKIIogiiCKIIogiqlWqVapVqlWqVapVqlWqVe677rvuu+677rvuu+677rsYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGPj4GBgYGBgYGBgYGBgY+PgY+PgYGBgYGBhsbGxsbGxs7OxsbGxsbGxsAAAAAAAAAPz8bGxsbGxsbAAAAAAA+PgY+PgYGBgYGBhsbGxsbOzsDOzsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbAAAAAAA/PwM7OxsbGxsbGxsbGxsbOzsDPz8AAAAAAAAbGxsbGxsbPz8AAAAAAAAABgYGBgY+PgY+PgAAAAAAAAAAAAAAAAA+PgYGBgYGBgYGBgYGBgYGB8fAAAAAAAAABgYGBgYGBj//wAAAAAAAAAAAAAAAAAA//8YGBgYGBgYGBgYGBgYGB8fGBgYGBgYGAAAAAAAAAD//wAAAAAAAAAYGBgYGBgY//8YGBgYGBgYGBgYGBgfHxgfHxgYGBgYGGxsbGxsbGxvb2xsbGxsbGxsbGxsbG9vYH9/AAAAAAAAAAAAAAB/f2Bvb2xsbGxsbGxsbGxs7+8A//8AAAAAAAAAAAAAAP//AO/vbGxsbGxsbGxsbGxvb2Bvb2xsbGxsbAAAAAAA//8A//8AAAAAAABsbGxsbO/vAO/vbGxsbGxsGBgYGBj//wD//wAAAAAAAGxsbGxsbGz//wAAAAAAAAAAAAAAAP//AP//GBgYGBgYAAAAAAAAAP//bGxsbGxsbGxsbGxsbGx/fwAAAAAAAAAYGBgYGB8fGB8fAAAAAAAAAAAAAAAfHxgfHxgYGBgYGAAAAAAAAAB/f2xsbGxsbGxsbGxsbGxs//9sbGxsbGxsGBgYGBj//xj//xgYGBgYGBgYGBgYGBj4+AAAAAAAAAAAAAAAAAAAHx8YGBgYGBgY/////////////////////wAAAAAAAAAA///////////w8PDw8PDw8PDw8PDw8PDwDw8PDw8PDw8PDw8PDw8PD///////////AAAAAAAAAAAAAAAAAHrOzMzMznoAAAAAAAA8ZsbM2NjMxsbcwAAAAAAA/sDAwMDAwMDAwAAAAAAAAAAAAP7GxsbGxsYAAAAAAAD+wGAwGBgwYMD+AAAAAAAAAAAAP2ZmZmZmPAAAAAAAAAAAAADMzMzMzP7AwMAAAAAAAAD/GBgYGBgOAAAAAAAAEHzW1tbW1tZ8EAAAAAAAAHzGxsbW1sbGxnwAAAAAAAB8xsbGxsbGbGzuAAAAAAAAfjAYfMbGxsbGfAAAAAAAAAAAAHzW1tZ8AAAAAAAAAAAAAABM1tbW1tZ8EBAQAAAAAAAAfMbAeMDGfAAAAAAAAAAAfMbGxsbGxsYAAAAAAAAAAP4AAP4AAP4AAAAAAAAAAAAAMDD8MDD8AAAAAAAAAAAwGAwGDBgwAH4AAAAAAAAADBgwYDAYDAB+AAAAAAAADhsbGBgYGBgYGBgYGBgYGBgYGBgYGBjY2HAAAAAAAAAAAAAAMAD8ADAAAAAAAAAAAAAAdtwAdtwAAAAAAAAAPGZmZjwAAAAAAAAAAAAAAAAAAAAAODg4AAAAAAAAAAAAAAAAAAAcHAAAAAAAAAAADgwMDAzMzMxsPBwAAAAAAAB4bGxsbAAAAAAAAAAAADhsGDB8AAAAAAAAAAAAAAAAAAAAAHx8fHx8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+  "spleen-8x16.bin": "AABmQgBCQkIAQkJmAAAAAAAAfoGlgYGlmYGBfgAAAAAAAH7/2///2+f//34AAAAAAAAAAGz+/v58OBAAAAAAAAAAAAAQOHz+fDgQAAAAAAAAAAAYPDzn5+cYGDwAAAAAAAAAGDx+//9+GBg8AAAAAAAAAAAAABg8PBgAAAAAAAD////////nw8Pn////////AAAAAAA8ZmZmZjwAAAAAAP//////w5mZmZnD//////8AAA8HDRk8ZmZmZjwAAAAAAAA8ZmZmZjwYPBgYAAAAAAAAfmZ+YGBgYGDAwAAAAAAAAH5mfmZmZmZmbszAAAAAAAAAGBjbPOc82xgYAAAAAAAAAADA8Pz//PDAAAAAAAAAAAAAAw8//z8PAwAAAAAAAAAYPFoYGBgYWjwYAAAAAAAAZmZmZmZmZgBmZgAAAAAAAH7W1tZ2FhYWFhYAAAAAADxmYDA8ZmZmZjwMBmY8AAAAAAAAAAAA/v7+/gAAAAAAABg8WhgYGBhaPBh+AAAAAAAYPFoYGBgYGBgYAAAAAAAAGBgYGBgYGFo8GAAAAAAAAAAAAAgE/gQIAAAAAAAAAAAAAAAgQP5AIAAAAAAAAAAAAABAQEBAQH4AAAAAAAAAAAAAAChE/kQoAAAAAAAAAAAAAAAQODh8fP7+AAAAAAAAAAAA/v58fDg4EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgYGBgYABgYAAAAAABmZmZmAAAAAAAAAAAAAAAAAGxs/mxsbGz+bGwAAAAAABB+0NDQfBYWFhb8EAAAAAAABmZsDBgYMDZmYAAAAAAAADhsbGw4cNrMzHoAAAAAABgYGBgAAAAAAAAAAAAAAAAOGDAwYGBgYDAwGA4AAAAAcBgMDAYGBgYMDBhwAAAAAAAAAGY8GP8YPGYAAAAAAAAAAAAAGBh+GBgAAAAAAAAAAAAAAAAAAAAAGBgwAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAYGAAAAAAABgYMDBgYMDBgYMDAAAAAAAB8xsbO3vbmxsZ8AAAAAAAAGDh4WBgYGBgYfgAAAAAAAHzGBgYMGDBgxv4AAAAAAAB8xgYGPAYGBsZ8AAAAAAAAwMDMzMzM/gwMDAAAAAAAAP7GwMD8BgYGxnwAAAAAAAB8xsDA/MbGxsZ8AAAAAAAA/sYGBgwYMDAwMAAAAAAAAHzGxsZ8xsbGxnwAAAAAAAB8xsbGxn4GBsZ8AAAAAAAAAAAAGBgAAAAYGAAAAAAAAAAAABgYAAAAGBgwAAAAAAAGDBgwYGAwGAwGAAAAAAAAAAAAfgAAfgAAAAAAAAAAAGAwGAwGBgwYMGAAAAAAAAB8xgYMGDAwADAwAAAAAAAAAHzC2tra2t7AfAAAAAAAAHzGxsb+xsbGxsYAAAAAAAD8xsbG/MbGxsb8AAAAAAAAfsDAwMDAwMDAfgAAAAAAAPzGxsbGxsbGxvwAAAAAAAB+wMDA+MDAwMB+AAAAAAAAfsDAwPjAwMDAwAAAAAAAAH7AwMDexsbGxn4AAAAAAADGxsbG/sbGxsbGAAAAAAAAfhgYGBgYGBgYfgAAAAAAAH4YGBgYGBgYGPAAAAAAAADGxsbM+MzGxsbGAAAAAAAAwMDAwMDAwMDAfgAAAAAAAMbu/tbGxsbGxsYAAAAAAADGxubm1tbOzsbGAAAAAAAAfMbGxsbGxsbGfAAAAAAAAPzGxsb8wMDAwMAAAAAAAAB8xsbGxsbG1tZ8GAwAAAAA/MbGxvzGxsbGxgAAAAAAAH7AwMB8BgYGBvwAAAAAAAD/GBgYGBgYGBgYAAAAAAAAxsbGxsbGxsbGfgAAAAAAAMbGxsbGxsZsOBAAAAAAAADGxsbGxsbW/u7GAAAAAAAAxsbGbDhsxsbGxgAAAAAAAMbGxsZ+BgYGBvwAAAAAAAD+BgYMGDBgwMD+AAAAAAA+MDAwMDAwMDAwMD4AAAAAwMBgYDAwGBgMDAYGAAAAAHwMDAwMDAwMDAwMfAAAAAAQOGzGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4AADAYDAAAAAAAAAAAAAAAAAAAAAAAfAZ+xsbGfgAAAAAAAMDAwPzGxsbGxvwAAAAAAAAAAAB+wMDAwMB+AAAAAAAABgYGfsbGxsbGfgAAAAAAAAAAAH7Gxv7AwH4AAAAAAAAeMDAwfDAwMDAwAAAAAAAAAAAAfsbGxsbGfAYG/AAAAMDAwPzGxsbGxsYAAAAAAAAYGAA4GBgYGBgcAAAAAAAAGBgAGBgYGBgYGBgYcAAAAMDAwMzY8PDYzMYAAAAAAAAwMDAwMDAwMDAcAAAAAAAAAAAA7NbW1tbGxgAAAAAAAAAAAPzGxsbGxsYAAAAAAAAAAAB8xsbGxsZ8AAAAAAAAAAAA/MbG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AAB4zMzM2MzGxtbcAAAAAAAA/sbAwMDAwMDAwAAAAAAAAAAAAP5sbGxsbGwAAAAAAAD+xmAwGBgwYMb+AAAAAAAAAAAAftjY2NjYcAAAAAAAAAAAAMzMzMzMzPbAwMAAAAAAAAB+GBgYGBgMAAAAAAAAEHzW1tbW1tZ8EAAAAAAAADhsxsb+xsbGbDgAAAAAAAA4bMbGxsbGbGzuAAAAAAAAHjAYDDxmZmZmPAAAAAAAAAAAAH7b29t+AAAAAAAAAAAAAABM1tbW1tZ8EBAAAAAAAAAAfMbAcMDGfAAAAAAAAAB8xsbGxsbGxsYAAAAAAAAAAH4AAH4AAH4AAAAAAAAAAAAAGBh+GBgAfgAAAAAAAAAAADAYDBgwADwAAAAAAAAAAAAMGDAYDAA8AAAAAAAADhsbGBgYGBgYGBgYGBgYGBgYGBgYGBjY2HAAAAAAAAAAABgYAH4AGBgAAAAAAAAAAAAAMkwAMkwAAAAAAAAAOGxsOAAAAAAAAAAAAAAAAAAAAAAAODg4AAAAAAAAAAAAAAAAAAAYGAAAAAAAAAAADwwMDAwMzGw8HAwAAAAAAHhsbGxsbAAAAAAAAAAAAAA4TAw4YHwAAAAAAAAAAAAAAAAAfHx8fHx8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+  "terminus-8x16.bin": "AADuxgDGxsYAxsbuAAAAAAAAfIKqgoK6koKCfAAAAAAAAHz+1v7+xu7+/nwAAAAAAAAAAGz+/v7+fDgQAAAAAAAAAAAYPH7/fjwYAAAAAAAAABg8PBha//9aGDwAAAAAAAAYGDx+//9+GBg8AAAAAAAAAAAAABg8PBgAAAAAAAD////////nw8Pn////////AAAAAAA8ZkJCZjwAAAAAAP//////w5m9vZnD//////8AAD4OGjJ4zMzMzHgAAAAAAAA8ZmZmZjwYfhgYAAAAAAAAfmZ+YGBgYGDgwAAAAAAAAH5mfmZmZmZmbuzAAAAAAAAAGNt+POc8ftsYAAAAAAAAAADA8Pz///zwwAAAAAAAAAAAAw8///8/DwMAAAAAAAAYPH4YGBgYfjwYAAAAAAAAZmZmZmZmZgBmZgAAAAAAAH7W1tbWdhYWFhYAAAAAADxmYDhsZmY2HAZmPAAAAAAAAAAAAAAA/v7+/gAAAAAAABg8fhgYGH48GH4AAAAAAAAYPH4YGBgYGBgYAAAAAAAAGBgYGBgYGH48GAAAAAAAAAAAAAgM/v4MCAAAAAAAAAAAAAAgYP7+YCAAAAAAAAAAAADAwMDAwP4AAAAAAAAAAAAAACRm//9mJAAAAAAAAAAAABgYPDx+fv//AAAAAAAAAAD//35+PDwYGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgYGBgYABgYAAAAAABmZmYAAAAAAAAAAAAAAAAAAGxsbP5sbP5sbGwAAAAAABAQfNbQ0HwWFtZ8EBAAAAAAZtZsDBgYMDZrZgAAAAAAADhsbDh23MzM3HYAAAAAABgYGAAAAAAAAAAAAAAAAAAADBgwMDAwMDAYDAAAAAAAADAYDAwMDAwMGDAAAAAAAAAAAABsOP44bAAAAAAAAAAAAAAAGBh+GBgAAAAAAAAAAAAAAAAAAAAAGBgwAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAAAAAYGAAAAAAAAAYGDAwYGDAwYGAAAAAAAAB8xsbO3vbmxsZ8AAAAAAAAGDh4GBgYGBgYfgAAAAAAAHzGxgYMGDBgwP4AAAAAAAB8xsYGPAYGxsZ8AAAAAAAABg4eNmbG/gYGBgAAAAAAAP7AwMD8BgYGxnwAAAAAAAA8YMDA/MbGxsZ8AAAAAAAA/gYGDAwYGDAwMAAAAAAAAHzGxsZ8xsbGxnwAAAAAAAB8xsbGxn4GBgx4AAAAAAAAAAAAGBgAAAAYGAAAAAAAAAAAABgYAAAAGBgwAAAAAAAABgwYMGAwGAwGAAAAAAAAAAAA/gAA/gAAAAAAAAAAAABgMBgMBgwYMGAAAAAAAAB8xsbGDBgYABgYAAAAAAAAfMbO1tbW1s7AfgAAAAAAAHzGxsbG/sbGxsYAAAAAAAD8xsbG/MbGxsb8AAAAAAAAfMbGwMDAwMbGfAAAAAAAAPjMxsbGxsbGzPgAAAAAAAD+wMDA+MDAwMD+AAAAAAAA/sDAwPjAwMDAwAAAAAAAAHzGxsDA3sbGxnwAAAAAAADGxsbG/sbGxsbGAAAAAAAAPBgYGBgYGBgYPAAAAAAAAB4MDAwMDAzMzHgAAAAAAADGxszY8PDYzMbGAAAAAAAAwMDAwMDAwMDA/gAAAAAAAILG7v7WxsbGxsYAAAAAAADGxsbm9t7OxsbGAAAAAAAAfMbGxsbGxsbGfAAAAAAAAPzGxsbG/MDAwMAAAAAAAAB8xsbGxsbGxt58BgAAAAAA/MbGxsb88NjMxgAAAAAAAHzGwMB8BgbGxnwAAAAAAAD/GBgYGBgYGBgYAAAAAAAAxsbGxsbGxsbGfAAAAAAAAMbGxsbGbGxsODgAAAAAAADGxsbGxtb+7saCAAAAAAAAxsZsbDg4bGzGxgAAAAAAAMPDZmY8GBgYGBgAAAAAAAD+BgYMGDBgwMD+AAAAAAAAPDAwMDAwMDAwPAAAAAAAAGBgMDAYGAwMBgYAAAAAAAA8DAwMDAwMDAw8AAAAAAAYPGYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/gAAMBgAAAAAAAAAAAAAAAAAAAAAAAAAfAZ+xsbGfgAAAAAAAMDAwPzGxsbGxvwAAAAAAAAAAAB8xsDAwMZ8AAAAAAAABgYGfsbGxsbGfgAAAAAAAAAAAHzGxv7AwHwAAAAAAAAeMDD8MDAwMDAwAAAAAAAAAAAAfsbGxsbGfgYGfAAAAMDAwPzGxsbGxsYAAAAAAAAYGAA4GBgYGBg8AAAAAAAABgYADgYGBgYGBmZmPAAAAMDAwMbM2PDYzMYAAAAAAAA4GBgYGBgYGBg8AAAAAAAAAAAA/NbW1tbW1gAAAAAAAAAAAPzGxsbGxsYAAAAAAAAAAAB8xsbGxsZ8AAAAAAAAAAAA/MbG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AAB4zMzI/MbGxubcAAAAAAAA/sDAwMDAwMDAwAAAAAAAAAAAAP7GxsbGxsYAAAAAAAD+wGAwGBgwYMD+AAAAAAAAAAAAP2ZmZmZmPAAAAAAAAAAAAMbGxsbGzvbAwMAAAAAAAAD/GBgYGBgOAAAAAAAAEHzW1tbW1tZ8EAAAAAAAAHzGxsbW1sbGxnwAAAAAAAB8xsbGxsbGbGzuAAAAAAAAfjAYfMbGxsbGfAAAAAAAAAAAAHzW1tZ8AAAAAAAAAAAAAABM1tbW1tZ8EBAQAAAAAAAAfMbAeMDGfAAAAAAAAAAAfMbGxsbGxsYAAAAAAAAAAP4AAP4AAP4AAAAAAAAAAAAAGBh+GBgAfgAAAAAAAAAwGAwGDBgwAH4AAAAAAAAADBgwYDAYDAB+AAAAAAAADhsbGBgYGBgYGBgYGBgYGBgYGBgYGBjY2HAAAAAAAAAAABgYAH4AGBgAAAAAAAAAAAAAdtwAdtwAAAAAAAAAOGxsOAAAAAAAAAAAAAAAAAAAAAAAODg4AAAAAAAAAAAAAAAAAAAYGAAAAAAAAAAADgwMDAzMzMxsPBwAAAAAAAB4bGxsbAAAAAAAAAAAAAA4bAwYMHwAAAAAAAAAAAAAAAAAAHx8fHx8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+};
+
+// Values from boot/limine.conf that shape the menu
+const TIMEOUT = '9999';
+const SEPARATOR = '--------------------------------------------';
+
+// Limine v12.10 behaviour, see common/menu.c, common/lib/gterm.c, common/lib/term.c
+const VGA = [0x000000, 0xaa0000, 0x00aa00, 0xaa5500, 0x0000aa, 0xaa00aa, 0x00aaaa, 0xaaaaaa,
+             0x555555, 0xff5555, 0x55ff55, 0xffff55, 0x5555ff, 0xff55ff, 0x55ffff, 0xffffff];
+const PALETTE_NAMES = ['black', 'red', 'green', 'brown', 'blue', 'magenta', 'cyan', 'gray'];
+
+const COLOURS = [
+  { key: 'backdrop', def: 0x000000, used: false,
+    note: 'Only fills around a centered wallpaper. No effect without one.' },
+  { key: 'term_background', def: 0x000000, used: true, alpha: true,
+    note: 'Whole screen and the selected entry text. Alpha (AARRGGBB) only blends over a wallpaper.' },
+  { key: 'term_foreground', def: 0xaaaaaa, used: true,
+    note: 'Menu text and the selected entry bar (reverse video).' },
+  { key: 'term_background_bright', def: 0x555555, used: false,
+    note: 'Only for bold/blink SGR. The menu does not use it.' },
+  { key: 'term_foreground_bright', def: 0xffffff, used: false,
+    note: 'Only for bold SGR. The menu does not use it.' },
+  { key: 'interface_help_colour', def: 0x00aa00, used: true, vga: true,
+    note: 'Keys in the help lines and the countdown text.' },
+  { key: 'interface_help_colour_bright', def: null, used: true, vga: true,
+    note: 'Countdown number. Default: help colour + 0x55 per channel.' },
+  { key: 'interface_branding_colour', def: 0x00aaaa, used: true, vga: true,
+    note: 'The interface_branding header.' },
+];
+const PALETTE_KEYS = { term_palette: VGA.slice(0, 8), term_palette_bright: VGA.slice(8) };
+
+// Unicode for each CP437 code, to turn printed text into glyph indexes
+const CP437 = '\0☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄↕‼¶§▬↨↑↓→←∟↔▲▼'
+  + ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~⌂'
+  + 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀'
+  + 'αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
+const CP437_INDEX = new Map([...CP437].map((ch, i) => [ch, i]));
+
+const $ = id => document.getElementById(id);
+
+// ---------- Colour Helpers ----------
+
+const hex6 = v => v.toString(16).padStart(6, '0');
+const css = v => '#' + hex6(v & 0xffffff);
+
+// Like Limine's strtoui(str, 16) - leading hex digits, the rest ignored
+function parseHex(str) {
+  const m = /^\s*([0-9a-fA-F]+)/.exec(str ?? '');
+  return m ? parseInt(m[1].slice(-8), 16) >>> 0 : null;
+}
+
+function brighten(rgb) {
+  const ch = s => Math.min(((rgb >> s) & 0xff) + 0x55, 0xff) << s;
+  return ch(16) | ch(8) | ch(0);
+}
+
+// Nearest of the 16 VGA colours by squared RGB distance, first wins on ties
+function nearestVga(rgb) {
+  let best = 0, bestDist = Infinity;
+  VGA.forEach((c, i) => {
+    let d = 0;
+    for (const s of [0, 8, 16]) {
+      const diff = ((rgb >> s) & 0xff) - ((c >> s) & 0xff);
+      d += diff * diff;
+    }
+    if (d < bestDist) { best = i; bestDist = d; }
+  });
+  return best;
+}
+
+// ---------- State ----------
+
+const state = {
+  baseText: '',
+  colours: {},              // key -> number, null = key absent
+  palettes: {},             // key -> [8 numbers], null = key absent
+  branding: '',             // null = key absent
+  font: 'spleen-8x16.bin',
+  fontPrefix: 'boot():/',
+  scale: '2x2',             // '' = key absent (auto)
+  resolution: [2560, 1600],
+  spacing: 1,
+  margin: 0,
+  selected: 0,
+  treeOffset: 0,
+  countdown: true,
+};
+
+const fontCache = {};
+function fontBytes(name) {
+  if (!fontCache[name]) {
+    fontCache[name] = Uint8Array.from(atob(FONTS[name] ?? FONTS['spleen-8x16.bin']), c => c.charCodeAt(0));
+  }
+  return fontCache[name];
+}
+
+// ---------- Conf Parsing and Export ----------
+
+const LINE_RE = /^(\s*)([A-Za-z_]+)(\s*:[ \t]?)(.*)$/;
+const normKey = k => k.toLowerCase().replace(/color/g, 'colour');
+
+function parseConf(text) {
+  const values = {};
+  for (const line of text.split('\n')) {
+    const m = LINE_RE.exec(line);
+    if (m && !line.trimStart().startsWith('#')) {
+      const key = normKey(m[2]);
+      if (!(key in values)) values[key] = m[4].trim();
+    }
+  }
+  return values;
+}
+
+function loadConf(text) {
+  const v = parseConf(text);
+  state.baseText = text;
+  for (const c of COLOURS) {
+    state.colours[c.key] = c.key in v ? parseHex(v[c.key]) : null;
+    if (state.colours[c.key] !== null && !c.alpha) state.colours[c.key] &= 0xffffff;
+  }
+  for (const key of Object.keys(PALETTE_KEYS)) {
+    state.palettes[key] = key in v ? parsePalette(v[key], PALETTE_KEYS[key]) : null;
+  }
+  state.branding = 'interface_branding' in v ? v.interface_branding : null;
+  const font = /^(.*?)([^/]*)$/.exec(v.term_font ?? '');
+  state.font = font && FONTS[font[2]] ? font[2] : 'spleen-8x16.bin';
+  state.fontPrefix = font && font[1] ? font[1] : 'boot():/';
+  state.scale = /^[1-8]x[1-8]$/.test(v.term_font_scale ?? '') ? v.term_font_scale : '';
+  state.spacing = /^[0-8]$/.test(v.term_font_spacing ?? '') ? Number(v.term_font_spacing) : 1;
+  state.margin = /^\d+$/.test(v.term_margin ?? '') ? Number(v.term_margin) : 0;
+  syncControls();
+  update();
+}
+
+// Limine fills missing palette slots with the defaults
+function parsePalette(str, defaults) {
+  const out = defaults.slice();
+  str.split(';').slice(0, 8).forEach((p, i) => {
+    const n = parseHex(p);
+    if (n !== null) out[i] = n & 0xffffff;
+  });
+  return out;
+}
+
+function confValue(key) {
+  if (key in state.colours) {
+    const v = state.colours[key];
+    if (v === null) return null;
+    return v > 0xffffff ? v.toString(16).padStart(8, '0') : hex6(v);
+  }
+  if (key in state.palettes) return state.palettes[key]?.map(hex6).join(';') ?? null;
+  if (key === 'interface_branding') return state.branding;
+  if (key === 'term_font') return state.fontPrefix + state.font;
+  if (key === 'term_font_scale') return state.scale || null;
+  return undefined;
+}
+
+const MANAGED = ['interface_branding', 'term_font', 'term_font_scale',
+                 ...COLOURS.map(c => c.key), ...Object.keys(PALETTE_KEYS)];
+
+// Rewrite values in place, drop lines of keys now absent, append new keys
+function exportConf() {
+  const seen = new Set();
+  const lines = [];
+  for (const line of state.baseText.replace(/\n$/, '').split('\n')) {
+    const m = LINE_RE.exec(line);
+    const key = m && !line.trimStart().startsWith('#') ? normKey(m[2]) : null;
+    if (key && MANAGED.includes(key)) {
+      if (seen.has(key)) { lines.push(line); continue; }
+      seen.add(key);
+      const value = confValue(key);
+      if (value === null) continue;
+      lines.push(m[1] + m[2] + m[3].replace(/[ \t]?$/, value === '' ? '' : ' ') + value);
+    } else {
+      lines.push(line);
+    }
+  }
+  const added = MANAGED.filter(k => !seen.has(k) && confValue(k) !== null);
+  if (added.length) {
+    lines.push('');
+    for (const k of added) lines.push(`${k}: ${confValue(k)}`.trimEnd());
+  }
+  return lines.join('\n') + '\n';
+}
+
+// ---------- Menu Tree (boot/limine.conf + limine-snapper-sync) ----------
+
+const tree = { sub: [] };
+let expandedState = { arch: true, snapshots: true };
+
+function buildTree(count) {
+  const node = (name, extra = {}) => ({ name, sub: null, comment: null, ...extra });
+  const snaps = [];
+  // Newest first, IDs left-aligned to the widest one (SNAPSHOT_FORMAT_CHOICE 0)
+  const descriptions = ['timeline', 'pacman -Syu', 'timeline', 'timeline', 'pacman -S firefox', 'boot'];
+  const ids = Array.from({ length: count }, (_, i) => 48 + count * 3 - i * 3 - (i % 2));
+  const width = String(Math.max(0, ...ids)).length;
+  let time = Date.UTC(2026, 4, 18, 9, 0, 1);
+  ids.forEach((id, i) => {
+    const t = new Date(time).toISOString().replace('T', ' ').slice(0, 19);
+    snaps.push(node(`ID=${String(id).padEnd(width)} ${t}`, { comment: descriptions[i % descriptions.length] }));
+    time -= (i % 2 ? 26 : 19) * 3600e3 + 1234e3;
+  });
+  const snapshots = node('Snapshots', { key: 'snapshots', comment: `${count} snapshots` });
+  if (count) snapshots.sub = snaps;
+  tree.sub = [
+    node('Arch Linux (UKI)'),
+    node('UEFI Shell'),
+    node(SEPARATOR),
+    node('Arch Linux', { key: 'arch', sub: [node('Current'), snapshots] }),
+    node(SEPARATOR),
+  ];
+  link(tree, null);
+}
+
+function link(n, parent) {
+  if (!n.sub) return;
+  n.sub.forEach((c, i) => {
+    c.parent = parent;
+    c.next = n.sub[i + 1] ?? null;
+    c.expanded = c.key ? expandedState[c.key] : false;
+    link(c, c);
+  });
+}
+
+function visibleEntries(list = tree.sub, level = 0, out = []) {
+  for (const e of list) {
+    out.push({ e, level });
+    if (e.sub && e.expanded) visibleEntries(e.sub, level + 1, out);
+  }
+  return out;
+}
+
+function setExpanded(e, value) {
+  e.expanded = value;
+  if (e.key) expandedState[e.key] = value;
+}
+
+// ---------- Terminal Model ----------
+
+const utf8Len = s => new TextEncoder().encode(s).length;
+
+class Term {
+  constructor(cols, rows, fg, bg) {
+    this.cols = cols; this.rows = rows; this.defFg = fg; this.defBg = bg;
+    this.cells = Array.from({ length: cols * rows }, () => ({ ch: 32, fg, bg }));
+    this.x = 0; this.y = 0;
+  }
+  at(x, y) { this.x = x; this.y = y; return this; }
+  print(text, fg = this.defFg, bg = this.defBg) {
+    for (const ch of text) {
+      if (ch === '\n') { this.x = 0; this.y++; continue; }
+      if (this.x < this.cols && this.y < this.rows) {
+        this.cells[this.y * this.cols + this.x] = { ch: CP437_INDEX.get(ch) ?? 0x3f, fg, bg };
+      }
+      this.x++;
+    }
+    return this;
+  }
+  clearLine(y) {
+    for (let x = 0; x < this.cols; x++) this.cells[y * this.cols + x] = { ch: 32, fg: this.defFg, bg: this.defBg };
+  }
+}
+
+// ---------- Theme Resolution (what Limine really paints) ----------
+
+function theme(mode) {
+  const c = k => state.colours[k] ?? COLOURS.find(x => x.key === k).def;
+  const help = c('interface_help_colour');
+  const helpBright = state.colours.interface_help_colour_bright ?? brighten(help);
+  const branding = c('interface_branding_colour');
+  if (mode === 'vga') {
+    // UEFI ConOut: theme ignored, defaults are light gray on black,
+    // 24-bit SGR colours go to the nearest of 16, reverse bg drops the bright bit
+    const near = v => VGA[nearestVga(v)];
+    return { fg: VGA[7], bg: VGA[0], selFg: VGA[0], selBg: VGA[7],
+             help: near(help), helpBright: near(helpBright), branding: near(branding),
+             comment: VGA[6], ascii: true };
+  }
+  // Framebuffer: reverse video swaps fg/bg, the bg side is the canvas (term_background)
+  const fg = c('term_foreground');
+  const bg = c('term_background') & 0xffffff;
+  const palette = state.palettes.term_palette ?? PALETTE_KEYS.term_palette;
+  return { fg, bg, selFg: bg, selBg: fg, help, helpBright, branding, comment: palette[6], ascii: false };
+}
+
+// ---------- Menu Drawing (port of _menu / print_tree) ----------
+
+function drawMenu(term, t, opts) {
+  const { cols, rows } = term;
+  const branding = state.branding ?? 'Limine 12.10.0 (x86-64, UEFI)';
+  const hasSecondary = opts.fwSetup || opts.uefiShell;
+  const headerOffset = (branding !== '' ? 2 : 0) + (hasSecondary ? 2 : 0);
+  const window = rows - 8 - headerOffset;
+  const entries = visibleEntries();
+  const max = entries.length;
+
+  state.selected = Math.min(state.selected, max - 1);
+  if (state.selected >= state.treeOffset + window) state.treeOffset = state.selected - (window - 1);
+  if (state.selected < state.treeOffset) state.treeOffset = state.selected;
+  const sel = entries[state.selected].e;
+
+  // Header
+  if (branding !== '') printCentered(term, branding, 1, t.branding);
+
+  // Tree
+  const decorations = ({ e, level }) => {
+    let s = '';
+    if (level) {
+      for (let i = level - 1; i > 0; i--) {
+        let p = e;
+        for (let j = 0; j < i; j++) p = p.parent;
+        s += p.next ? (t.ascii ? ' |' : ' │') : '  ';
+      }
+      s += e.next ? (t.ascii ? ' |' : ' ├') : (t.ascii ? ' `' : ' └');
+    }
+    if (e.sub) s += e.expanded ? '[-]' : '[+]';
+    else s += level ? (t.ascii ? '-->' : '──►') : '   ';
+    return s;
+  };
+  const maxLen = Math.max(...entries.map(v => 2 * v.level + 3 + 1 + utf8Len(v.e.name) + 1));
+  const prefix = ' '.repeat(cols > maxLen + 3 ? Math.floor((cols - maxLen - 3) / 2) : 1);
+  const height = Math.min(max, window);
+  const treeStart = Math.max(Math.floor((rows - height) / 2), 4 + headerOffset);
+  state.layout = { treeStart, window, max };
+
+  term.at(0, treeStart);
+  entries.slice(state.treeOffset, state.treeOffset + window).forEach((v, i) => {
+    const deco = decorations(v);
+    const maxName = cols - (prefix.length + deco.length + 2);
+    let name = v.e.name;
+    if (utf8Len(name) > maxName && maxName > 3) name = name.slice(0, maxName - 3) + '...';
+    term.print(prefix + deco);
+    const selected = state.treeOffset + i === state.selected;
+    term.print(` ${name} `, selected ? t.selFg : t.fg, selected ? t.selBg : t.bg);
+    term.print('\n');
+  });
+
+  if (state.treeOffset > 0) {
+    term.at(Math.floor((cols - 3) / 2), 3 + headerOffset).print(t.ascii ? '^^^' : '↑↑↑');
+  }
+  if (state.treeOffset + window < max) {
+    term.at(Math.floor((cols - 3) / 2), rows - 4).print(t.ascii ? 'vvv' : '↓↓↓');
+  }
+
+  // Help lines
+  const primaryRow = 1 + headerOffset - (hasSecondary ? 2 : 0);
+  const action = sel.sub ? (sel.expanded ? 'Collapse' : 'Expand') : 'Boot';
+  term.at(Math.floor((cols - (23 + action.length)) / 2), primaryRow)
+    .print('ARROWS', t.help).print(' Select    ').print('ENTER', t.help).print(' ' + action);
+
+  if (hasSecondary) {
+    let items = [];
+    if (opts.fwSetup) items.push(['S', 'Firmware Setup', 'Setup']);
+    if (opts.uefiShell) items.push(['U', 'UEFI Shell', 'Shell']);
+    const len = labels => labels.reduce((n, l) => n + 2 + l.length, 0) + 4 * (labels.length - 1);
+    let labels = items.map(i => i[1]);
+    if (len(labels) > cols) labels = items.map(i => i[2]);
+    term.at(cols > len(labels) ? Math.floor((cols - len(labels)) / 2) : 0, 1 + headerOffset);
+    items.forEach((item, i) => {
+      if (i) term.print('    ');
+      term.print(item[0], t.help).print(' ' + labels[i]);
+    });
+  }
+
+  // Bottom: comment, countdown
+  const countdown = state.countdown && !sel.sub;
+  if (sel.comment) printCentered(term, sel.comment, rows - (countdown ? 3 : 2), t.comment);
+  if (countdown) {
+    const y = rows - 2;
+    term.clearLine(y);
+    term.at(Math.floor((cols - (28 + TIMEOUT.length)) / 2), y)
+      .print('Booting automatically in ', t.help).print(TIMEOUT, t.helpBright).print('...', t.help);
+  }
+}
+
+// print_branding / print_entry_comment: centered, cut with "..." when too wide
+function printCentered(term, text, y, colour) {
+  const chars = [...text];
+  const maxWidth = term.cols - 2;
+  if (chars.length <= maxWidth) {
+    term.at(Math.floor((term.cols - chars.length) / 2), y).print(text, colour);
+  } else {
+    term.at(1, y).print(chars.slice(0, Math.max(maxWidth - 3, 0)).join('') + '...', colour);
+  }
+}
+
+// ---------- Rendering ----------
+
+const canvas = $('screen');
+const ctx = canvas.getContext('2d');
+
+function geometry(mode) {
+  if (mode === 'vga') {
+    return { width: 80 * 9, height: 24 * 16, sx: 1, sy: 1, cellW: 9, cellH: 16, cols: 80, rows: 24, offX: 0, offY: 0 };
+  }
+  const [width, height] = state.resolution;
+  let sx = 1, sy = 1;
+  if (state.scale) {
+    [sx, sy] = state.scale.split('x').map(Number);
+  } else if (width >= 2560 && height >= 1440) {
+    // Auto scale: 1920 + 1920/3 by 1080 + 1080/3 -> 2x, 3840 + 3840/3 by 2160 + 2160/3 -> 4x
+    sx = sy = (width >= 5120 && height >= 2880) ? 4 : 2;
+  }
+  const cellW = (8 + state.spacing) * sx, cellH = 16 * sy, m = state.margin;
+  const cols = Math.floor((width - 2 * m) / cellW), rows = Math.floor((height - 2 * m) / cellH);
+  return { width, height, sx, sy, cellW, cellH, cols, rows,
+           offX: m + Math.floor(((width - 2 * m) % cellW) / 2),
+           offY: m + Math.floor(((height - 2 * m) % cellH) / 2) };
+}
+
+function render() {
+  let mode = $('mode').value;
+  let g = geometry(mode);
+  // Like menu_init_term: a terminal under 40x16 falls back to the text console
+  const tooSmall = mode === 'fb' && (g.cols < 40 || g.rows < 16);
+  if (tooSmall) {
+    mode = 'vga';
+    g = geometry(mode);
+  }
+  const t = theme(mode);
+  const term = new Term(g.cols, g.rows, t.fg, t.bg);
+  drawMenu(term, t, { fwSetup: $('fw-setup').checked, uefiShell: $('uefi-shell').checked });
+  state.geometry = g;
+
+  canvas.width = g.width;
+  canvas.height = g.height;
+  const img = ctx.createImageData(g.width, g.height);
+  const px = new Uint32Array(img.data.buffer);
+  const abgr = rgb => 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff);
+  px.fill(abgr(t.bg));
+
+  const font = fontBytes(state.font);
+  const spacing = mode === 'vga' ? 1 : state.spacing;
+  const fontW = 8 + spacing;
+  for (let row = 0; row < g.rows; row++) {
+    for (let col = 0; col < g.cols; col++) {
+      const cell = term.cells[row * g.cols + col];
+      const fg = abgr(cell.fg), bg = abgr(cell.bg);
+      const x0 = g.offX + col * g.cellW, y0 = g.offY + row * g.cellH;
+      for (let fy = 0; fy < 16; fy++) {
+        const bits = font[cell.ch * 16 + fy];
+        for (let fx = 0; fx < fontW; fx++) {
+          // Extra columns repeat column 8 for box drawing 0xC0-0xDF, like VGA
+          const on = fx < 8 ? bits & (0x80 >> fx) : (cell.ch >= 0xc0 && cell.ch <= 0xdf && bits & 1);
+          const colour = on ? fg : bg;
+          for (let sy = 0; sy < g.sy; sy++) {
+            const base = (y0 + fy * g.sy + sy) * g.width + x0 + fx * g.sx;
+            for (let sx = 0; sx < g.sx; sx++) px[base + sx] = colour;
+          }
+        }
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  $('geometry').textContent = `${g.cols}×${g.rows} cells, glyph ${g.cellW}×${g.cellH} px`
+    + (mode === 'vga' ? ' (UEFI text console)' : '')
+    + (tooSmall ? ' - framebuffer terminal under 40×16, Limine falls back' : '');
+}
+
+// ---------- Controls ----------
+
+function colourRow(c) {
+  const row = document.createElement('div');
+  row.className = 'colour' + (c.used ? '' : ' unused') + (c.vga ? '' : ' fb-only');
+  row.innerHTML = `<input type="color"><input type="text" maxlength="8">
+    <span class="${c.vga ? 'swatch' : ''}" title="Fallback console colour"></span>
+    <div><div class="key">${c.key}</div><div class="note">${c.note}</div></div>`;
+  const [picker, text] = row.querySelectorAll('input');
+  picker.addEventListener('input', () => {
+    const alpha = c.alpha ? (state.colours[c.key] ?? 0) & 0xff000000 : 0;
+    state.colours[c.key] = (alpha | parseInt(picker.value.slice(1), 16)) >>> 0;
+    text.value = confValue(c.key);
+    update();
+  });
+  text.addEventListener('input', () => {
+    // Empty field = key absent, Limine falls back to its default
+    const ok = text.value === '' || /^[0-9a-fA-F]{6}$/.test(text.value)
+      || (c.alpha && /^[0-9a-fA-F]{8}$/.test(text.value));
+    text.classList.toggle('bad', !ok);
+    if (!ok) return;
+    state.colours[c.key] = text.value === '' ? null : parseInt(text.value, 16) >>> 0;
+    update();
+    picker.value = css(state.colours[c.key] ?? c.def ?? brighten(state.colours.interface_help_colour ?? 0x00aa00));
+  });
+  c.sync = () => {
+    const v = state.colours[c.key] ?? (c.def ?? brighten(state.colours.interface_help_colour ?? 0x00aa00));
+    picker.value = css(v);
+    text.value = state.colours[c.key] === null ? '' : confValue(c.key);
+    text.placeholder = hex6(v & 0xffffff);
+    text.classList.remove('bad');
+  };
+  c.swatch = c.vga ? row.querySelector('.swatch') : null;
+  return row;
+}
+
+function paletteCell(key, i) {
+  const div = document.createElement('div');
+  div.innerHTML = `<input type="color"><input type="text" maxlength="6"><span>${i} ${PALETTE_NAMES[i]}</span>`;
+  const [picker, text] = div.querySelectorAll('input');
+  const set = v => {
+    state.palettes[key] ??= PALETTE_KEYS[key].slice();
+    state.palettes[key][i] = v;
+    update();
+  };
+  picker.addEventListener('input', () => { text.value = picker.value.slice(1); set(parseInt(text.value, 16)); });
+  text.addEventListener('input', () => {
+    const ok = /^[0-9a-fA-F]{6}$/.test(text.value);
+    text.classList.toggle('bad', !ok);
+    if (ok) { picker.value = '#' + text.value.toLowerCase(); set(parseInt(text.value, 16)); }
+  });
+  paletteSyncs.push(() => {
+    const v = (state.palettes[key] ?? PALETTE_KEYS[key])[i];
+    picker.value = css(v);
+    text.value = hex6(v);
+    text.classList.remove('bad');
+  });
+  return div;
+}
+
+const paletteSyncs = [];
+COLOURS.forEach(c => $('colours').append(colourRow(c)));
+for (let i = 0; i < 8; i++) {
+  $('palette').append(paletteCell('term_palette', i));
+  $('palette-bright').append(paletteCell('term_palette_bright', i));
+}
+
+function syncControls() {
+  COLOURS.forEach(c => c.sync());
+  paletteSyncs.forEach(f => f());
+  $('branding-mode').value = state.branding === null ? 'default' : state.branding === '' ? 'hidden' : 'custom';
+  $('branding').value = state.branding ?? '';
+  $('branding').hidden = $('branding-mode').value !== 'custom';
+  $('font').value = state.font;
+  showScale(state.scale);
+}
+
+function update() {
+  const t = theme('vga');
+  const vgaOf = { interface_help_colour: t.help, interface_help_colour_bright: t.helpBright,
+                  interface_branding_colour: t.branding };
+  for (const c of COLOURS) {
+    if (c.swatch) c.swatch.style.background = css(vgaOf[c.key]);
+  }
+  // Its default follows interface_help_colour
+  const helpBright = COLOURS.find(c => c.key === 'interface_help_colour_bright');
+  if (state.colours[helpBright.key] === null) helpBright.sync();
+  render();
+  $('conf').value = exportConf();
+  fitConf();
+}
+
+// Grow the conf field to its content, so it never needs a scrollbar
+function fitConf() {
+  const conf = $('conf');
+  conf.style.height = 'auto';
+  // Borders and a horizontal scrollbar sit outside scrollHeight
+  conf.style.height = conf.scrollHeight + conf.offsetHeight - conf.clientHeight + 'px';
+}
+$('conf').addEventListener('input', fitConf);
+
+$('mode').addEventListener('change', () => {
+  document.body.classList.toggle('vga', $('mode').value === 'vga');
+  render();
+});
+// A select of common values plus "Custom…", which reveals a text field.
+// Returns a function that shows a value in it.
+function combo(id, isValid, onValue) {
+  const select = $(id + '-select'), text = $(id);
+  const show = value => {
+    const listed = [...select.options].some(o => o.value === value);
+    select.value = listed ? value : 'custom';
+    text.value = value;
+    text.hidden = listed;
+    text.classList.remove('bad');
+  };
+  select.addEventListener('change', () => {
+    if (select.value === 'custom') {
+      text.hidden = false;
+      text.focus();
+      text.select();
+    } else {
+      show(select.value);
+      onValue(select.value);
+    }
+  });
+  text.addEventListener('input', () => {
+    const value = text.value.trim();
+    const ok = isValid(value);
+    text.classList.toggle('bad', !ok);
+    if (ok) onValue(value);
+  });
+  return show;
+}
+
+const RESOLUTION_RE = /^(\d+)\s*[x×]\s*(\d+)$/;
+combo('resolution', value => {
+  const m = RESOLUTION_RE.exec(value);
+  return m && m[1] >= 320 && m[2] >= 200 && m[1] <= 7680 && m[2] <= 4320;
+}, value => {
+  const m = RESOLUTION_RE.exec(value);
+  state.resolution = [Number(m[1]), Number(m[2])];
+  render();
+});
+$('fit').addEventListener('change', () => canvas.classList.toggle('fit', $('fit').checked));
+
+// Fit the preview into the window, below the header, with room for the hint
+function fitHeight() {
+  const top = $('screen-wrap').getBoundingClientRect().top + window.scrollY;
+  const height = Math.max(240, window.innerHeight - top - 80);
+  document.documentElement.style.setProperty('--fit-height', height + 'px');
+}
+window.addEventListener('resize', fitHeight);
+new ResizeObserver(fitHeight).observe(document.querySelector('header'));
+$('snapshots').addEventListener('input', () => {
+  buildTree(Math.max(0, Math.min(40, Number($('snapshots').value) || 0)));
+  render();
+});
+for (const id of ['fw-setup', 'uefi-shell']) $(id).addEventListener('change', render);
+$('countdown').addEventListener('change', () => { state.countdown = $('countdown').checked; render(); });
+$('font').addEventListener('change', () => { state.font = $('font').value; update(); });
+// Limine accepts XxY with each 1-8 and ignores anything else (auto)
+const showScale = combo('scale', value => /^[1-8]x[1-8]$/.test(value), value => {
+  state.scale = value;
+  update();
+});
+// null = key absent, '' = empty value
+$('branding-mode').addEventListener('change', () => {
+  const mode = $('branding-mode').value;
+  $('branding').hidden = mode !== 'custom';
+  if (mode === 'custom') {
+    $('branding').value ||= 'Arch Linux';
+    $('branding').focus();
+  }
+  state.branding = { hidden: '', default: null, custom: $('branding').value }[mode];
+  update();
+});
+$('branding').addEventListener('input', () => { state.branding = $('branding').value; update(); });
+
+// ---------- Menu Navigation ----------
+
+function stopCountdown() {
+  state.countdown = false;
+  $('countdown').checked = false;
+}
+
+canvas.addEventListener('keydown', ev => {
+  const entries = visibleEntries();
+  const max = entries.length;
+  const cur = entries[state.selected];
+  switch (ev.key) {
+    case 'ArrowUp': case 'k': case 'K':
+      state.selected = state.selected === 0 ? max - 1 : state.selected - 1; break;
+    case 'ArrowDown': case 'j': case 'J':
+      state.selected = state.selected + 1 === max ? 0 : state.selected + 1; break;
+    case 'Home': state.selected = 0; break;
+    case 'End': state.selected = max - 1; break;
+    case 'ArrowLeft': case 'h': case 'H':
+      if (cur.e.sub && cur.e.expanded) setExpanded(cur.e, false);
+      else if (cur.e.parent) state.selected = entries.findIndex(v => v.e === cur.e.parent);
+      break;
+    case 'ArrowRight': case 'l': case 'L': case 'Enter': case ' ':
+      if (cur.e.sub) setExpanded(cur.e, !cur.e.expanded);
+      break;
+    default:
+      if (ev.key.length !== 1) return;
+  }
+  ev.preventDefault();
+  stopCountdown();
+  render();
+});
+
+canvas.addEventListener('click', ev => {
+  const g = state.geometry, l = state.layout;
+  const rect = canvas.getBoundingClientRect();
+  const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+  const row = Math.floor((y - g.offY) / g.cellH);
+  const index = state.treeOffset + row - l.treeStart;
+  if (row >= l.treeStart && row < l.treeStart + l.window && index < l.max) {
+    const entry = visibleEntries()[index].e;
+    if (index === state.selected && entry.sub) setExpanded(entry, !entry.expanded);
+    state.selected = index;
+    stopCountdown();
+    render();
+  }
+});
+
+// ---------- Conf Buttons ----------
+
+$('copy').addEventListener('click', () => navigator.clipboard.writeText($('conf').value));
+for (const button of document.querySelectorAll('button[data-copy]')) {
+  button.addEventListener('click', async () => {
+    await navigator.clipboard.writeText($(button.dataset.copy).textContent);
+    button.textContent = 'Copied';
+    setTimeout(() => { button.textContent = 'Copy'; }, 1200);
+  });
+}
+$('download').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('conf').value], { type: 'text/plain' }));
+  a.download = 'limine-theme.conf';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('apply').addEventListener('click', () => loadConf($('conf').value));
+$('open').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0];
+  if (f) loadConf(await f.text());
+  $('file').value = '';
+});
+
+let repoConf = $('embedded-conf').textContent.replace(/^\n/, '');
+$('reset').addEventListener('click', () => loadConf(repoConf));
+
+// ---------- Start ----------
+
+buildTree(Number($('snapshots').value));
+loadConf(repoConf);
+// Prefer the published conf next to this page, keep the embedded copy on file://
+fetch('limine-theme.conf')
+  .then(r => r.ok ? r.text() : Promise.reject())
+  .then(text => { repoConf = text; loadConf(text); })
+  .catch(() => {});
+</script>
+</body>
+</html>

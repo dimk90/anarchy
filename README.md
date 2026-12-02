@@ -8,7 +8,7 @@ Highly disorganized personal configs and install scripts for Arch Linux.
 > [!Note]
 > Badges next to each heading list the distros the script is *tested* on.
 
-> [!Note] 
+> [!Note]
 > All aliases the scripts install are listed in [doc/ALIASES.md](doc/ALIASES.md).
 
 
@@ -250,7 +250,15 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-pi | bash
 ## Tools
 
 
-### font-report
+### Limine Theme Editor
+
+Preview and edit the Limine boot menu theme
+([boot/limine-theme.conf](boot/limine-theme.conf)) in the browser. It can also show the 16-colour
+fallback text console. Colours, font and scale are editable, and the conf is
+exported with its comments kept:
+[dimk90.github.io/anarchy/boot/limine-theme.html](https://dimk90.github.io/anarchy/boot/limine-theme.html)
+
+### Font Report Generator
 
 Build a self-contained HTML report of the glyphs in one or more fonts:
 playground, metrics, OpenType features, ligatures, Unicode blocks, and Nerd Font
