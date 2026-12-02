@@ -252,11 +252,11 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-pi | bash
 
 ### Limine Theme Editor
 
-Preview and edit the Limine boot menu theme
-([boot/limine-theme.conf](boot/limine-theme.conf)) in the browser. It can also show the 16-colour
+Preview and edit the Limine boot menu theme online. It can also show the 16-colour
 fallback text console. Colours, font and scale are editable, and the conf is
 exported with its comments kept:
-[dimk90.github.io/anarchy/boot/limine-theme.html](https://dimk90.github.io/anarchy/boot/limine-theme.html)
+
+[![Open Limine Theme Editor](https://img.shields.io/badge/Open-Limine_Theme_Editor-1793D1?style=for-the-badge)](https://dimk90.github.io/anarchy/boot/limine-theme.html)
 
 ### Font Report Generator
 
