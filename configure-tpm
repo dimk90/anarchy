@@ -547,7 +547,8 @@ run_secureboot_stage() {
     verify_signatures
 
     printf_warning "back up ${SBCTL_KEYS_DIR} to offline storage - without it nothing new can be signed\n"
-    printf_info "reboot into firmware setup (F2), set Administer Secure Boot → Enforce Secure Boot → Enabled, then re-run configure-tpm\n"
+    printf_info "reboot, enable Secure Boot in the firmware setup, then re-run configure-tpm\n"
+    prefix_printf "$(bullet_info)" "Framework: reboot → F2 → Administer Secure Boot → Enforce Secure Boot → Enabled\n"
 }
 
 
@@ -806,7 +807,10 @@ main() {
     ## Stage
 
     case "$STAGE" in
-        setup)      printf_info "reboot into firmware setup (F2), set Administer Secure Boot → Erase all Secure Boot Settings → Enabled, then re-run configure-tpm\n" ;;
+        setup)
+            printf_info "put the firmware in Secure Boot Setup Mode (erase the keys), then re-run configure-tpm\n"
+            prefix_printf "$(bullet_info)" "Framework: reboot → F2 → Administer Secure Boot → Erase all Secure Boot Settings → Enabled\n"
+            ;;
         secureboot) run_secureboot_stage ;;
         tpm)        run_tpm_stage ;;
     esac
