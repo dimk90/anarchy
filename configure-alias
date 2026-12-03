@@ -33,6 +33,10 @@ ALIASES=(
     'jwarn' 'journalctl -b -p warning -o short-monotonic'  # warnings and errors from this boot
     'jkern' 'journalctl -k -o short-monotonic'             # kernel messages from this boot
     'jf'    'journalctl -f -o short-monotonic'             # follow new entries
+    # snapshots: home has NUMBER_CLEANUP=no, so -c number would be a no-op there
+    'snap-imp-ls'   'snapper -a list --columns config,number,date,description,userdata | grep important=yes'
+    'snap-imp-root' 'sudo snapper -c root create -c number -u important=yes -d'
+    'snap-imp-home' 'sudo snapper -c home create -u important=yes -d'
 )
 
 

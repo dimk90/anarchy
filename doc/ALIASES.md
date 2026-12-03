@@ -29,6 +29,9 @@ Aliases set by `alias_set_permanent` work in bash and fish, also after `sudo`.
 | `jwarn`          | Warnings and errors from the current boot                     | `configure-alias`    |
 | `jkern`          | Kernel messages from the current boot                         | `configure-alias`    |
 | `jf`             | Follow new journal entries                                    | `configure-alias`    |
+| `snap-imp-ls`    | List important snapshots of all snapper configs               | `configure-alias`    |
+| `snap-imp-root`  | Create an important `root` snapshot: `snap-imp-root "msg"`    | `configure-alias`    |
+| `snap-imp-home`  | Create an important `home` snapshot: `snap-imp-home "msg"`    | `configure-alias`    |
 | `unset`          | Erase variables, like bash `unset` (fish only)                | `configure-alias`    |
 | `pacman`         | `pacman` with colors also in a pipe                           | `configure-pacman`   |
 | `yay`            | `yay` with colors also in a pipe                              | `install-yay`        |
