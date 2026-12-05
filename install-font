@@ -20,48 +20,17 @@ set +o errexit # disable exit on non-zero exit code
 
 
 # The FHS location for locally installed fonts: fontconfig scans it by default
-# and no package manager owns it
-SYSTEM_FONT_DIR='/usr/local/share/fonts'
-
-# fontconfig scans the XDG data dir for the current user's fonts
-USER_FONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
-
-# Install location picked in the up-front menu
-FONT_DIR="$SYSTEM_FONT_DIR"
+# and no package manager owns it. Fonts go system-wide, so a greeter and every
+# user can read them.
+FONT_DIR='/usr/local/share/fonts'
 
 
 ## Routines
 
 
-select_location() {
-    #
-    # Ask where to install the fonts and store the answer in FONT_DIR.
-    # Returns 1 on cancel, so the caller can stop before any change is made.
-    #
-    # Parameters:
-    #   None.
-    #
-    # Example:
-    #   select_location || return 0
-    #
-    local header
-    header=$(prefix_printf "$(bullet_action)" 'Select install location (default: system):\n')
-
-    local location
-    location=$(gum choose --cursor="      > " \
-                          --header="${header}" \
-                          --limit=1            \
-                          "System - ${SYSTEM_FONT_DIR}" \
-                          "User - $(pretty_path "$USER_FONT_DIR")") || return 1
-
-    [[ $location == User* ]] && FONT_DIR="$USER_FONT_DIR"
-    printf_action "Install location: ${STYLE_CLR}$(pretty_path "$FONT_DIR")\n"
-}
-
-
 install_font() {
     #
-    # Install a bundled font into FONT_DIR, replacing any previously installed copy.
+    # Install a bundled font system-wide, replacing any previously installed copy.
     #
     # The existing file is removed up front instead of being backed up:
     # action_install_file would leave a multi-megabyte .bakN beside it, and
@@ -71,32 +40,26 @@ install_font() {
     #
     # Parameters:
     #   $1 - font_file - path of the font under font/ in the repo.
-    #   $2 - prefix - prefix command for FONT_DIR (e.g., 'sudo').
     #
     # Example:
-    #   install_font 'Iosevka/IosevkaTerm.ttc' "$(check_sudo)"
+    #   install_font 'Iosevka/IosevkaTerm.ttc'
     #
     local font_file="$1"
-    local prefix="$2"
 
     local font_path="${FONT_DIR}/${font_file##*/}"
 
-    if [ -n "$prefix" ]; then
-        as_root rm -f "$font_path" &>> "$LOG_FILE"
-    else
-        rm -f "$font_path" &>> "$LOG_FILE"
-    fi
+    as_root rm -f "$font_path" &>> "$LOG_FILE"
     assert $? "can't remove existing font: $font_path"
 
     action_install_file "$font_path" \
         "https://dimk90.github.io/anarchy/font/${font_file}" \
-        "$prefix"
+        "$(check_sudo)"
 }
 
 
 install_fonts() {
     #
-    # Install the selected fonts into FONT_DIR and rebuild the font cache.
+    # Install the selected fonts system-wide and rebuild the font cache.
     #
     # Parameters:
     #   $1 - choices - selection from action_choose_items.
@@ -111,22 +74,18 @@ install_fonts() {
     # fc-cache ships in fontconfig
     action_require_package 'fontconfig'
 
-    local prefix=''
-    if [ "$FONT_DIR" = "$SYSTEM_FONT_DIR" ]; then
-        action_request_permission 'to install fonts system-wide'
-        prefix=$(check_sudo)
-    fi
+    action_request_permission 'to install fonts system-wide'
 
-    action_run "Create ${STYLE_CLR}$(pretty_path "$FONT_DIR")" \
-        "${prefix} mkdir -p '${FONT_DIR}'" 'done'
+    action_run "Create ${STYLE_CLR}${FONT_DIR}" \
+        "$(check_sudo) mkdir -p ${FONT_DIR}" 'done'
     assert $? "can't create font directory: $FONT_DIR"
 
-    has_choice "$choices" 'iosevka code'     && install_font 'Iosevka/IosevkaCode.ttc' "$prefix"
-    has_choice "$choices" 'iosevka term'     && install_font 'Iosevka/IosevkaTerm.ttc' "$prefix"
-    has_choice "$choices" 'iosevka text'     && install_font 'Iosevka/IosevkaText.ttc' "$prefix"
-    has_choice "$choices" 'noto color emoji' && install_font 'NotoEmoji/NotoColorEmoji.sbix.ncap.ttf' "$prefix"
+    has_choice "$choices" 'iosevka code'     && install_font 'Iosevka/IosevkaCode.ttc'
+    has_choice "$choices" 'iosevka term'     && install_font 'Iosevka/IosevkaTerm.ttc'
+    has_choice "$choices" 'iosevka text'     && install_font 'Iosevka/IosevkaText.ttc'
+    has_choice "$choices" 'noto color emoji' && install_font 'NotoEmoji/NotoColorEmoji.sbix.ncap.ttf'
 
-    action_run 'Rebuild font cache' "${prefix} fc-cache -f" 'done'
+    action_run 'Rebuild font cache' "$(check_sudo) fc-cache -f" 'done'
     assert $? 'failed to rebuild font cache'
 }
 
@@ -137,7 +96,7 @@ main() {
 
     action_start_tui
 
-    ## Ask user for fonts and location
+    ## Ask user for fonts
 
     local choices
     choices=$(action_choose_items --label 'fonts' 'Select Fonts' \
@@ -148,8 +107,6 @@ main() {
         echo
         return 0
     fi
-
-    select_location || return 0
 
     ## Install selected fonts
 

@@ -229,9 +229,8 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-prompt | bash
 ### font ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
 Install the bundled fonts from [font/](font/Versions.md): Iosevka Code,
-Iosevka Term, Iosevka Text, and Noto Color Emoji. Each font is selectable, and
-the location is picked up front: system-wide (`/usr/local/share/fonts`) or for
-the current user (`~/.local/share/fonts`):
+Iosevka Term, Iosevka Text, and Noto Color Emoji. Each font is selectable.
+Fonts are installed system-wide to `/usr/local/share/fonts`:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/install-font | bash
 ```
