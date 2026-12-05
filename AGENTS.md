@@ -61,6 +61,7 @@ Selection Menus section.
 - `cli/`: Config files for bat, eza, fzf helpers, git theming
 - `desktop/`: Desktop configs for `install-desktop`
   - `hypr/`: Hyprland config (`hyprland.lua`) and Noctalia integration (`noctalia.lua`)
+  - `noctalia/`: Noctalia Shell config (`config.toml`)
 - `doc/`: Step-by-step Arch install guides
   - `ALIASES.md` lists every alias, function and abbr the scripts install — update it when a script adds, changes or removes one
 - `font/`: Iosevka, Nerd Symbols, Noto Emoji fonts; `font/limine/` and `font/psf/` hold console/boot-menu fonts

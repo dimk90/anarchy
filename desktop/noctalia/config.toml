@@ -1,0 +1,7 @@
+# Noctalia config, installed to ~/.config/noctalia/config.toml by install-desktop
+# Only overrides are listed, every other setting keeps its built-in default
+# Source: https://docs.noctalia.dev/noctalia/configuration/
+
+[shell]
+# Hyprland ships no polkit agent, without one apps asking for admin rights fail or hang
+polkit_agent = true

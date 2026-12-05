@@ -20,6 +20,7 @@ set +o errexit # disable exit on non-zero exit code
 
 
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 
 
 ## Routines
@@ -72,6 +73,28 @@ configure_hyprland() {
 }
 
 
+configure_noctalia() {
+    #
+    # Install the Noctalia config.toml from the repo. Settings changed in the
+    # Noctalia GUI go to ~/.local/state/noctalia/settings.toml and win over it.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_noctalia
+    #
+    printf_section "Configuring Noctalia\n"
+
+    mkdir -p "$NOCTALIA_DIR"
+    assert $? "can't create ${NOCTALIA_DIR}"
+
+    action_install_file "${NOCTALIA_DIR}/config.toml" 'https://dimk90.github.io/anarchy/desktop/noctalia/config.toml'
+
+    return 0
+}
+
+
 main() {
 
     ## Refuse to run as root
@@ -94,6 +117,7 @@ main() {
 
     install_packages "$choices"
     configure_hyprland
+    configure_noctalia
 
     printf_info "%b\n" 'log in on a TTY and run start-hyprland'
 
