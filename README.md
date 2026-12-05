@@ -226,6 +226,16 @@ components:
 curl -fsSL https://dimk90.github.io/anarchy/configure-prompt | bash
 ```
 
+### font ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Install the bundled fonts from [font/](font/Versions.md): Iosevka Code,
+Iosevka Term, Iosevka Text, and Noto Color Emoji. Each font is selectable, and
+the location is picked up front: system-wide (`/usr/local/share/fonts`) or for
+the current user (`~/.local/share/fonts`):
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/install-font | bash
+```
+
 ### modern-cli ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white) ![Ubuntu 24.04 LTS](https://img.shields.io/badge/Ubuntu_24.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)
 
 Install and configure modern CLI replacements (`zoxide`, `bat`, `fd`, `ripgrep`,
