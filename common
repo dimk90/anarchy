@@ -1,6 +1,6 @@
 #!/bin/bash
 
-export COMMON_VERSION='2.20'
+export COMMON_VERSION='2.21'
 
 
 ## Colors
@@ -206,16 +206,26 @@ regex_sanitize() {
     #    regex_sanitize '\s eval \s*"\$(starship \s*init \s*bash)"' -> ' eval "$(starship init bash)"'
     #    regex_sanitize 'source ~/\.config/bash/aliases\.bash' -> 'source ~/.config/bash/aliases.bash'
     #    regex_sanitize '\\"fzf lindworm\\"' -> '\"fzf lindworm\"'
+    #    regex_sanitize '^config-file = \?fonts\.ghostty$' -> 'config-file = ?fonts.ghostty'
+    #    regex_sanitize '^a\+b\*c$' -> 'a+b*c'
     #
-    echo "$1" | sed -E               \
-        -e 's/\\\\/\x02/g'           \
-        -e 's/\\[bsdwBSDW][*+?]?//g' \
-        -e 's/\\\./\x01/g'           \
-        -e 's/[.?+*]//g'             \
-        -e 's/\x01/./g'              \
-        -e 's/^\^//'                 \
-        -e 's/^([^\\]*)\$$/\1/'      \
-        -e 's/\\//g'                 \
+    # Escaped metacharacters are swapped for placeholders (\x01, \x03-\x07),
+    # so the anchor and metacharacter removal below leaves them intact.
+    echo "$1" | sed -E                                    \
+        -e 's/\\\\/\x02/g'                                \
+        -e 's/\\[bsdwBSDW][*+?]?//g'                      \
+        -e 's/\\\./\x01/g'                                \
+        -e 's/\\\?/\x03/g'                                \
+        -e 's/\\\+/\x04/g'                                \
+        -e 's/\\\*/\x05/g'                                \
+        -e 's/\\\$/\x06/g'                                \
+        -e 's/\\\^/\x07/g'                                \
+        -e 's/^\^//'                                      \
+        -e 's/\$$//'                                      \
+        -e 's/[.?+*]//g'                                  \
+        -e 's/\\//g'                                      \
+        -e 's/\x01/./g; s/\x03/?/g; s/\x04/+/g'           \
+        -e 's/\x05/*/g; s/\x06/$/g; s/\x07/^/g'           \
         -e 's/\x02/\\/g'
 }
 

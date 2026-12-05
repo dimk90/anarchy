@@ -2,6 +2,12 @@
 
 Versions track `COMMON_VERSION` in `common`; every entry ships as soon as it lands on `main`.
 
+## `[v2.21]` - 05.12.2026
+
+### Fixed
+* Keep escaped `\?`, `\+`, `\*` and `\^` in `regex_sanitize`, and always strip the trailing `$` anchor.
+
+
 ## `[v2.20]` - 05.12.2026
 
 ### New
