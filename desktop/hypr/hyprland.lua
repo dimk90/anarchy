@@ -1,6 +1,7 @@
 -- Hyprland 0.57.2 config (example/hyprland.lua), adapted for Noctalia:
 --   - binds for tools that are not installed and binds Noctalia takes over are commented out
 --   - Noctalia autostart, binds and rules come from noctalia.lua, loaded at the end
+--   - the terminal is Ghostty, opened through D-Bus for fast new windows
 
 -- Refer to the wiki for more information.
 -- https://wiki.hypr.land/configuring/
@@ -24,7 +25,7 @@ hl.monitor({
 ---------------------
 
 -- Set programs that you use
-local terminal    = "kitty"
+local terminal    = "ghostty +new-window"
 local fileManager = "dolphin"
 local menu        = "hyprlauncher"
 

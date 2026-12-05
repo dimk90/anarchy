@@ -1,0 +1,8 @@
+# Noctalia overlay, installed to ~/.config/noctalia/ghostty.toml by install-desktop when Ghostty is selected
+# Noctalia merges every *.toml file in its config dir, so this file only adds the Ghostty template
+# Source: https://docs.noctalia.dev/noctalia/theming/app-theming/
+
+[theme.templates]
+enable_builtin_templates = true
+# Writes ~/.config/ghostty/themes/noctalia and sets `theme = noctalia` in an existing Ghostty config
+builtin_ids = ["ghostty"]
