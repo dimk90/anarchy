@@ -86,6 +86,7 @@ All printers emit a leading bullet + faint title. Mirror this structure — don'
 | Helper | Signature | Notes |
 |---|---|---|
 | `file_exists` | `path [prefix]` | 0 if `path` is a regular file, tested under `prefix` so a file in a root-only dir is seen. With `prefix='sudo'` and no privilege granted yet, falls back to an unprivileged test instead of prompting — request the permission first when the privileged answer matters. |
+| `is_file_up_to_date` | `source path mode [prefix]` | 0 if `path` exists with the content of `source` and the octal `mode`, tested under `prefix`. |
 | `backup_file` | `path [prefix]` | Creates `path.bakN` (next free N). Echoes the new name to stdout (empty if path didn't exist). Returns 0 on success / no-op, 1 on cp failure. |
 | `remove_line` | `file pattern [prefix] [case_mode]` | Deletes lines matching sed regex `pattern`. `case_mode='i'` for case-insensitive. 0 if file missing or no matches (idempotent). |
 | `replace_line` | `file pattern replacement [prefix]` | Replaces each line matching sed regex `pattern` with `replacement` — the whole line, not the matched substring. Returns 1 if the file is missing. |
@@ -172,6 +173,7 @@ action_install_file dest_path source_url [prefix]
 ```
 
 - mktemp + `curl -fsSL` → backup existing dest (auto, with `.bakN`) → move into place.
+- Skips the backup and the install (status `up to date`) when dest already has the same content and mode, so re-runs are safe.
 - `prefix='sudo'` triggers `action_request_permission` for backup and install steps.
 - Use `"$(check_sudo)"` for the prefix when destination is system-owned.
 

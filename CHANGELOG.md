@@ -2,6 +2,15 @@
 
 Versions track `COMMON_VERSION` in `common`; every entry ships as soon as it lands on `main`.
 
+## `[v2.20]` - 05.12.2026
+
+### New
+* Add `is_file_up_to_date` to check a file's content and mode against a source file.
+
+### Changed
+* Skip the backup and install in `action_install_file` when the file is already up to date.
+
+
 ## `[v2.19]` - 29.11.2026
 
 ### Changed

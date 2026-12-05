@@ -1,6 +1,6 @@
 #!/bin/bash
 
-export COMMON_VERSION='2.19'
+export COMMON_VERSION='2.20'
 
 
 ## Colors
@@ -687,6 +687,38 @@ file_exists() {
 }
 
 
+is_file_up_to_date() {
+    #
+    # Check whether the destination file exists with the source's content and
+    # the given mode. Tests under the given prefix, like file_exists, so request
+    # the privilege first when the prefix is 'sudo'.
+    #
+    # Parameters:
+    #   $1 - source - file with the wanted content.
+    #   $2 - filename - destination file to check.
+    #   $3 - mode - wanted octal mode of the destination (e.g., '0644').
+    #   $4 - prefix - (optional) - prefix command (e.g., 'sudo').
+    #
+    # Example:
+    #   is_file_up_to_date "$tmpfile" '/etc/vconsole.conf' '0644' 'sudo' && return 0
+    #
+    local source="$1"
+    local filename="$2"
+    local mode="$3"
+    local prefix="${4-}"
+
+    file_exists "$filename" "$prefix" || return 1
+    $prefix cmp -s "$source" "$filename" &>> "$LOG_FILE" || return 1
+
+    local current_mode
+    current_mode=$($prefix stat -c '%a' "$filename" 2>> "$LOG_FILE") || return 1
+
+    # compare as numbers: stat prints '644' for the '0644' mode
+    [ $((8#$current_mode)) -eq $((8#$mode)) ] || return 1
+    return 0
+}
+
+
 pretty_path() {
     #
     # Shorten a path for display by replacing the leading home directory with '~'.
@@ -1326,6 +1358,8 @@ action_install_file() {
     #
     # Download and install a file to the given destination path.
     # If a file already exists at the destination, a backup will be created.
+    # A destination that already has the same content and mode is left as is,
+    # without a backup, so re-runs don't pile up .bakN copies.
     # The installed file is owned by the account $prefix elevates to, mode $4.
     # The default '0644' suits every path used here. Pass '0600' only for a
     # destination that genuinely has to be private.
@@ -1377,6 +1411,20 @@ action_install_file() {
     # a file in a root-only directory as missing, skipping its backup.
     [ "${prefix,,}" = 'sudo' ] && action_request_permission "to install ${file_basename}"
 
+    local install_title
+    install_title="$(printf "%b %b %b"                                \
+        "$(gum style --faint 'Install')"                               \
+        "$(gum style --bold --foreground $GUM_YELLOW "$url_basename")" \
+        "$(gum style --faint "to $display_path")${STYLE_DIM}"          \
+    )"
+
+    if is_file_up_to_date "$tmpfile" "$file_path" "$mode" "$prefix"; then
+        action_run "$install_title" '' 'up to date'
+        rm -f "$tmpfile"
+        trap - EXIT
+        return 0
+    fi
+
     # Backup existing file (if exists)
     if file_exists "$file_path" "$prefix"; then
         backup_file=$(backup_file "$file_path" "$prefix")
@@ -1395,11 +1443,8 @@ action_install_file() {
     chmod "$mode" "$tmpfile"
     assert $? "can't set mode $mode on $tmpfile"
 
-    action_run "$(printf "%b %b %b"                                    \
-        "$(gum style --faint 'Install')"                               \
-        "$(gum style --bold --foreground $GUM_YELLOW "$url_basename")" \
-        "$(gum style --faint "to $display_path")${STYLE_DIM}"          \
-    )" "umask 022; $prefix cp --remove-destination $tmpfile $file_path" 'done'
+    action_run "$install_title" \
+        "umask 022; $prefix cp --remove-destination $tmpfile $file_path" 'done'
     assert $? "can't install $tmpfile -> $file_path"
 
     # 'cp' keeps the temp file, unlike the 'mv' this used to be, and every call
@@ -1713,6 +1758,7 @@ export -f request_gum
 
 # Files & Env
 export -f file_exists
+export -f is_file_up_to_date
 export -f pretty_path
 export -f backup_file
 export -f remove_line
