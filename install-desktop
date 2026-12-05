@@ -22,9 +22,29 @@ set +o errexit # disable exit on non-zero exit code
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+# fontconfig reads the user's conf.d through /etc/fonts/conf.d/50-user.conf
+FONTCONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
 
 
 ## Routines
+
+
+has_iosevka_fonts() {
+    #
+    # Check whether the Iosevka Text and Iosevka Term fonts from install-font
+    # are installed. fc-list comes with fontconfig, which may be missing yet.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   has_iosevka_fonts && items+=('Iosevka Fonts')
+    #
+    is_command_available 'fc-list' || return 1
+    fc-list -q 'Iosevka Text' || return 1
+    fc-list -q 'Iosevka Term' || return 1
+    return 0
+}
 
 
 install_packages() {
@@ -44,7 +64,7 @@ install_packages() {
     action_require_package 'hyprland'
     action_require_package 'noctalia'
 
-    # Hyprland needs a sans-serif font to render text, Noto stays until Iosevka replaces it
+    # Hyprland needs a sans-serif font to render text, Noto works without install-font
     has_choice "$choices" 'noto fonts' && action_require_package 'noto-fonts'
     has_choice "$choices" 'ghostty'    && action_require_package 'ghostty'
 
@@ -99,8 +119,9 @@ configure_noctalia() {
 
 configure_ghostty() {
     #
-    # Create an empty Ghostty config, turn on the Noctalia Ghostty template and
-    # enable the Ghostty user service. An existing config is kept as is.
+    # Install config.ghostty from the repo, turn on the Noctalia Ghostty template
+    # and enable the Ghostty user service. An existing config is backed up to
+    # .bakN, so local edits survive in the backup.
     #
     # Parameters:
     #   None.
@@ -110,15 +131,44 @@ configure_ghostty() {
     #
     printf_section "Configuring Ghostty\n"
 
-    # The Noctalia template only edits an existing config, it never creates one
-    action_run "Create ${STYLE_CLR}${GHOSTTY_DIR}/config.ghostty" \
-        "mkdir -p '${GHOSTTY_DIR}' && touch '${GHOSTTY_DIR}/config.ghostty'" 'done'
+    mkdir -p "$GHOSTTY_DIR"
+    assert $? "can't create ${GHOSTTY_DIR}"
 
+    # Already has `theme = noctalia`, so the Noctalia template leaves it unchanged
+    action_install_file "${GHOSTTY_DIR}/config.ghostty" 'https://dimk90.github.io/anarchy/desktop/ghostty/config.ghostty'
     action_install_file "${NOCTALIA_DIR}/ghostty.toml" 'https://dimk90.github.io/anarchy/desktop/noctalia/ghostty.toml'
 
     # Starts with graphical-session.target, which Hyprland activates, so the first window opens fast
     action_run 'Enable Ghostty user service' \
         'systemctl --user enable app-com.mitchellh.ghostty.service' 'done'
+
+    return 0
+}
+
+
+configure_fonts() {
+    #
+    # Make Iosevka the default fonts with a fontconfig file. When Ghostty is
+    # selected, also install fonts.ghostty, which config.ghostty loads, because
+    # Ghostty ignores the fontconfig defaults.
+    #
+    # Parameters:
+    #   $1 - choices - selection from action_choose_items.
+    #
+    # Example:
+    #   configure_fonts "$choices"
+    #
+    local choices="$1"
+
+    printf_section "Configuring Fonts\n"
+
+    mkdir -p "$FONTCONFIG_DIR"
+    assert $? "can't create ${FONTCONFIG_DIR}"
+
+    action_install_file "${FONTCONFIG_DIR}/50-iosevka.conf" 'https://dimk90.github.io/anarchy/desktop/fontconfig/50-iosevka.conf'
+
+    has_choice "$choices" 'ghostty' &&
+        action_install_file "${GHOSTTY_DIR}/fonts.ghostty" 'https://dimk90.github.io/anarchy/desktop/ghostty/fonts.ghostty'
 
     return 0
 }
@@ -139,8 +189,12 @@ main() {
 
     ## Ask user for optional items
 
+    # Iosevka is offered only when install-font has already installed it
+    local items=('Noto Fonts' 'Ghostty')
+    has_iosevka_fonts && items+=('Iosevka Fonts')
+
     local choices
-    choices=$(action_choose_items 'Confirm Optional Items' 'Noto Fonts' 'Ghostty') || return 0
+    choices=$(action_choose_items 'Confirm Optional Items' "${items[@]}") || return 0
 
     ## Install and configure
 
@@ -148,6 +202,7 @@ main() {
     configure_hyprland
     configure_noctalia
     has_choice "$choices" 'ghostty' && configure_ghostty
+    has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
 
     printf_info "%b\n" 'log in on a TTY and run start-hyprland'
 

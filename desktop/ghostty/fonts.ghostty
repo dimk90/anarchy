@@ -1,0 +1,7 @@
+# Ghostty fonts, installed to ~/.config/ghostty/fonts.ghostty by install-desktop
+# The repo config.ghostty loads it with `config-file = ?fonts.ghostty`
+# Ghostty ignores the fontconfig monospace default and uses its built-in font unless set here
+# Source: https://ghostty.org/docs/config/reference#font-family
+
+# Iosevka Code is not used: Ghostty asks fontconfig for spacing=100 and Code has 90 (dual)
+font-family = Iosevka Term

@@ -1,0 +1,10 @@
+# Ghostty config, installed to ~/.config/ghostty/config.ghostty by install-desktop
+# Replaced on every run, the previous file is kept as .bakN
+# Source: https://ghostty.org/docs/config
+
+# Colors from Noctalia, written to themes/noctalia by the Noctalia Ghostty template
+# The template leaves this line as is, so the file stays identical to the repo copy
+theme = noctalia
+
+# Fonts from install-desktop (Iosevka Fonts item), skipped when the file is missing
+config-file = ?fonts.ghostty
