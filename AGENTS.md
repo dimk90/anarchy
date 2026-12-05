@@ -133,3 +133,5 @@ so every tracked file is published byte-for-byte at its own path. Scripts are fe
 - New asset directories are reachable at `https://dimk90.github.io/anarchy/<dir>/<file>` automatically, no build step
 - `.md` files (`README.md`, skills, docs) are served as-is, front matter included — no HTML rendering, no `.html` variants
 - `index.html` only redirects the site root to the GitHub repo; without it `/` would 404
+- `*.ttf`, `*.otf` and `*.ttc` are stored in Git LFS, and Pages serves only their LFS pointer.
+  Scripts download them from `https://github.com/dimk90/anarchy/raw/refs/heads/main/font/...` instead

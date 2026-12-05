@@ -23,6 +23,10 @@ set +o errexit # disable exit on non-zero exit code
 # on both Arch and Ubuntu, and no package manager owns it
 FONT_DIR='/usr/local/share/fonts'
 
+# Font files are stored in Git LFS, and Pages serves only the LFS pointer.
+# The github.com raw link serves both LFS and plain files.
+FONT_URL='https://github.com/dimk90/anarchy/raw/refs/heads/main/font'
+
 # Optional components picked in the up-front menu, lowercased, one per line
 COMPONENTS=''
 
@@ -177,7 +181,7 @@ install_font() {
     assert $? "can't remove existing font: $font_path"
 
     action_install_file "$font_path" \
-        "https://dimk90.github.io/anarchy/font/${font_file}" \
+        "${FONT_URL}/${font_file}" \
         "$(check_sudo)"
 }
 
