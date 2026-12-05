@@ -189,12 +189,17 @@ main() {
 
     ## Ask user for optional items
 
-    # Iosevka is offered only when install-font has already installed it
+    # Iosevka is offered only when install-font has already installed it,
+    # and then replaces Noto, so Noto starts unselected
     local items=('Noto Fonts' 'Ghostty')
-    has_iosevka_fonts && items+=('Iosevka Fonts')
+    local selected='*'
+    if has_iosevka_fonts; then
+        items+=('Iosevka Fonts')
+        selected='Ghostty,Iosevka Fonts'
+    fi
 
     local choices
-    choices=$(action_choose_items 'Confirm Optional Items' "${items[@]}") || return 0
+    choices=$(action_choose_items --selected "$selected" 'Confirm Optional Items' "${items[@]}") || return 0
 
     ## Install and configure
 
