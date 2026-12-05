@@ -62,6 +62,7 @@ Selection Menus section.
 - `doc/`: Step-by-step Arch install guides
   - `ALIASES.md` lists every alias, function and abbr the scripts install — update it when a script adds, changes or removes one
 - `font/`: Iosevka, Nerd Symbols, Noto Emoji fonts; `font/limine/` and `font/psf/` hold console/boot-menu fonts
+- `hypr/`: Hyprland config (`hyprland.lua`) and Noctalia integration (`noctalia.lua`)
 - `marimo/`: Marimo notebook config (`pyproject.toml`) and custom CSS styles
 - `micro/`: Micro editor keybindings, settings, and plugins
 - `prompt/`: Shell prompt theme variants (TOML), selector scripts, fish key bindings
