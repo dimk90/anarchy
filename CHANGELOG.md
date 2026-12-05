@@ -2,6 +2,12 @@
 
 Versions track `COMMON_VERSION` in `common`; every entry ships as soon as it lands on `main`.
 
+## `[v2.22]` - 05.12.2026
+
+### New
+* Add `--selected` to `action_choose_items` to pre-select only some items.
+
+
 ## `[v2.21]` - 05.12.2026
 
 ### Fixed

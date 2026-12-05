@@ -384,9 +384,9 @@ has_choice "$choices" 'settings'    && do_settings
 has_choice "$choices" 'keybindings' && do_keybindings
 ```
 
-Pass `--label 'tools'` before the title to render `Selected tools: N` instead of `Selected items: N`.
+Pass `--label 'tools'` before the title to render `Selected tools: N` instead of `Selected items: N`. Pass `--selected 'A,B'` to pre-select only some items.
 
-Use `gum choose` directly when the menu needs a different header level, cursor indent, or selected-default set. For single-select, use `--limit=1`.
+Use `gum choose` directly when the menu needs a different header level or cursor indent. For single-select, use `--limit=1`.
 
 **Esc cancels the script.** Every menu's cancel must propagate up to `main` and end it with `return 0` before any further step runs. Never swallow it with a default (`|| choice='pure'`) or an `if choices=$(gum choose ...)` that falls through — the user pressed Esc to stop, not to accept the default. A `select_*` helper returns 1 on cancel and `main` calls it as `select_x || return 0`:
 

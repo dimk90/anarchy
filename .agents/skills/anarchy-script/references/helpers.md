@@ -210,10 +210,10 @@ Two gum password prompts. On match, echoes the password to stdout, returns 0. On
 ### `action_choose_items`
 
 ```
-action_choose_items [--label noun] title item...
+action_choose_items [--label noun] [--selected items] title item...
 ```
 
-Shows a section-level multi-select with every item pre-selected. Repaints the header, prints `Selected <label>: N`, and echoes lowercased selections one per line. UI goes to stderr so `choices=$(action_choose_items ...)` captures only the selection. Returns 1 on cancel; an empty selection returns 0 and an empty string.
+Shows a section-level multi-select with every item pre-selected. `--selected 'A,B'` pre-selects only the listed items (gum's comma-separated format). Repaints the header, prints `Selected <label>: N`, and echoes lowercased selections one per line. UI goes to stderr so `choices=$(action_choose_items ...)` captures only the selection. Returns 1 on cancel; an empty selection returns 0 and an empty string.
 
 ### `has_choice`
 

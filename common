@@ -1,6 +1,6 @@
 #!/bin/bash
 
-export COMMON_VERSION='2.21'
+export COMMON_VERSION='2.22'
 
 
 ## Colors
@@ -1597,28 +1597,38 @@ action_set_password() {
 
 action_choose_items() {
     #
-    # Show a multi-select menu with every item pre-selected and print the
-    # selected items, lowercased and newline-separated, to stdout.
+    # Show a multi-select menu, with every item pre-selected by default, and
+    # print the selected items, lowercased and newline-separated, to stdout.
     # UI is written to stderr so stdout carries only the selection.
     # Returns 1 when the user cancels the menu; an empty selection is not a
     # failure, so callers deciding "nothing to do" must test the result.
     #
     # Parameters:
-    #   --label <noun> - (optional) - noun for the summary line, must come
-    #                    first (default: 'items').
+    #   --label <noun> - (optional) - noun for the summary line
+    #                    (default: 'items').
+    #   --selected <items> - (optional) - comma-separated items to pre-select,
+    #                        as in gum choose (default: '*', every item).
     #   $1 - title - section title, shown as the menu header.
     #   $@ - items - menu entries.
+    #
+    # Options come before the title, in any order.
     #
     # Example:
     #   local choices
     #   choices=$(action_choose_items --label 'tools' 'Confirm Tools' \
     #                 'bat - cat clone' 'fzf - fuzzy finder') || return 0
+    #   choices=$(action_choose_items --selected 'Ghostty' 'Confirm Items' \
+    #                 'Noto Fonts' 'Ghostty') || return 0
     #
     local label='items'
-    if [ "${1-}" = '--label' ]; then
-        label="$2"
-        shift 2
-    fi
+    local selected='*'
+    while true; do
+        case "${1-}" in
+            --label)    label="$2";    shift 2 ;;
+            --selected) selected="$2"; shift 2 ;;
+            *)          break ;;
+        esac
+    done
 
     local title="$1"
     shift
@@ -1627,9 +1637,9 @@ action_choose_items() {
     section=$(prefix_printf "$(bullet_section)" "$title")
 
     local choices
-    choices=$(gum choose --no-limit --selected='*' \
-                         --cursor='   > '          \
-                         --header "${section}"     \
+    choices=$(gum choose --no-limit --selected="$selected" \
+                         --cursor='   > '                 \
+                         --header "${section}"            \
                          "$@") || return 1
     choices=${choices,,} # lowercase for easier matching
 
