@@ -11,6 +11,7 @@ pi/themes/dark-legacy.json
 skills/agents-md/SKILL.md
 skills/code-style/SKILL.md
 skills/commit/SKILL.md
+skills/marimo-code/SKILL.md
 skills/pi-extension/SKILL.md
 skills/pi-extension/assets/package-template/AGENTS.md
 skills/pi-extension/assets/package-template/CHANGELOG.md
