@@ -5,3 +5,7 @@
 [shell]
 # Hyprland ships no polkit agent, without one apps asking for admin rights fail or hang
 polkit_agent = true
+
+[plugins]
+# Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/noctalia.lua)
+enabled = ["kenn/keybind-cheatsheet"]

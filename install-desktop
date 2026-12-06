@@ -209,7 +209,7 @@ main() {
     has_choice "$choices" 'ghostty' && configure_ghostty
     has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
 
-    printf_info "%b\n" 'log in on a TTY and run start-hyprland'
+    printf_info "%b\n" 'run start-hyprland to start the desktop'
 
     return 0
 }
