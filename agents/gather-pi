@@ -39,15 +39,43 @@ BASH_COMPLETION_FILE="${HOME}/.local/share/bash-completion/completions/pi"
 FISH_COMPLETION_FILE="${HOME}/.config/fish/completions/pi.fish"
 
 
-# Read settings from argv[1] and print portable JSON; fail on invalid JSON or I/O
+# Read settings from argv[1] and print portable JSON; fail on invalid JSON or I/O.
+# When the agents/ copy (argv[2]) differs only in machine-specific model
+# settings, print that copy as-is, so the gather produces no change.
+# Machine-specific keys match the ones configure-pi offers to keep.
 # JavaScript source passed as one quoted argument, not a shell command
 # shellcheck disable=SC2089
 readonly PI_GATHER_SETTINGS_SCRIPT='
     const fs = require("node:fs");
+    const MACHINE_KEYS = ["defaultProvider", "defaultModel", "defaultThinkingLevel", "enabledModels"];
+
+    /** Stringify with sorted object keys, so key order does not matter. */
+    function canonical(value) {
+        if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+        if (value === null || typeof value !== "object") return JSON.stringify(value);
+        return "{" + Object.keys(value).sort()
+            .map((key) => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+    }
+
+    /** Canonical form of settings without the machine-specific keys. */
+    function portable(settings) {
+        const copy = { ...settings };
+        for (const key of MACHINE_KEYS) delete copy[key];
+        return canonical(copy);
+    }
+
     const settings = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
     delete settings.deviceId;
     delete settings.lastChangelogVersion;
     delete settings.extensionChangelogVersions;
+
+    if (fs.existsSync(process.argv[2])) {
+        const repoText = fs.readFileSync(process.argv[2], "utf8");
+        if (portable(JSON.parse(repoText)) === portable(settings)) {
+            process.stdout.write(repoText);
+            process.exit(0);
+        }
+    }
     process.stdout.write(JSON.stringify(settings, null, 2) + "\n");
 '
 
@@ -111,8 +139,9 @@ list_files() {
 build_config_list() {
     #
     # Write every gatherable ~/.pi/agent config path to CONFIG_FILES.
-    # Package stores, caches, logs, credentials and machine-local state are
-    # excluded; skills and AGENTS.md are gathered separately.
+    # Package stores, caches, logs, credentials, backups (*.bak, *.bakN) and
+    # machine-local state are excluded. Skills and AGENTS.md are gathered
+    # separately.
     #
     # Parameters:
     #   None.
@@ -124,8 +153,10 @@ build_config_list() {
     find "$PI_DIR"                                                              \
          -type d \( -name 'sessions' -o -name 'npm' -o -name 'opt-extensions' \
                      -o -name 'git' -o -name 'logs' -o -name 'skills'     \
-                     -o -name 'node_modules' \) -prune                     \
-         -o -type f -printf '%P\n' > "$discovered" || return 1
+                     -o -name 'node_modules' -o -name '*.bak'             \
+                     -o -name '*.bak[0-9]*' \) -prune                      \
+         -o -type f ! -name '*.bak' ! -name '*.bak[0-9]*' -printf '%P\n'     \
+         > "$discovered" || return 1
 
     local rel
     while IFS= read -r rel; do
@@ -200,7 +231,8 @@ stage_fixed_file() {
 gather_config() {
     #
     # Stage every path selected by build_config_list under pi/.
-    # Strip installation identity and changelog state from settings.json only.
+    # Strip installation identity and changelog state from settings.json only,
+    # and keep the agents/ copy when only machine-specific settings differ.
     #
     # Parameters:
     #   None.
@@ -213,7 +245,7 @@ gather_config() {
         stage_file "${PI_DIR}/${rel}" "pi/${rel}" || return 1
         if [ "$rel" = 'settings.json' ]; then
             node -e "$PI_GATHER_SETTINGS_SCRIPT" -- "${PI_DIR}/${rel}" \
-                > "${STAGE_DIR}/pi/${rel}" || return 1
+                "${AGENTS_DIR}/pi/${rel}" > "${STAGE_DIR}/pi/${rel}" || return 1
             # Filtering must not make an older system copy appear newer
             touch --reference="${PI_DIR}/${rel}" "${STAGE_DIR}/pi/${rel}" || return 1
         fi
@@ -227,8 +259,8 @@ gather_skills() {
     #
     # Stage all skills while dereferencing symlinks, including links inside a
     # skill such as SKILL.md pointing back to the project that owns it.
-    # node_modules and package-lock.json are skipped; npm install recreates
-    # them from package.json.
+    # node_modules and package-lock.json are skipped, since npm install
+    # recreates them from package.json. Backups (*.bak, *.bakN) are skipped.
     #
     # Parameters:
     #   None.
@@ -239,8 +271,11 @@ gather_skills() {
     local rel
     while IFS= read -r rel; do
         stage_file "${SKILLS_DIR}/${rel}" "skills/${rel}" || return 1
-    done < <(find -L "$SKILLS_DIR" -type d -name 'node_modules' -prune \
-                  -o -type f ! -name 'package-lock.json' -printf '%P\n')
+    done < <(find -L "$SKILLS_DIR"                                              \
+                  -type d \( -name 'node_modules' -o -name '*.bak'               \
+                             -o -name '*.bak[0-9]*' \) -prune                   \
+                  -o -type f ! -name 'package-lock.json' ! -name '*.bak'        \
+                             ! -name '*.bak[0-9]*' -printf '%P\n')
 }
 
 
@@ -448,7 +483,8 @@ main() {
 
     local config_count skill_count fixed_count
     config_count=$(grep -c . "$CONFIG_FILES" || true)
-    skill_count=$(find "$SKILLS_DIR" -mindepth 1 -maxdepth 1 -printf '.' | wc -c)
+    skill_count=$(find "$SKILLS_DIR" -mindepth 1 -maxdepth 1 \
+                       ! -name '*.bak' ! -name '*.bak[0-9]*' -printf '.' | wc -c)
     fixed_count=0
     [ -f "${PI_DIR}/AGENTS.md" ] && fixed_count=$((fixed_count + 1))
     [ -f "$BASH_COMPLETION_FILE" ] && fixed_count=$((fixed_count + 1))
