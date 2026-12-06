@@ -6,5 +6,12 @@
 # The template leaves this line as is, so the file stays identical to the repo copy
 theme = noctalia
 
+font-size = 13.5
+
+# Padding in whole points as left,right and top,bottom
+# Left 6 is about one Iosevka cell (0.5em) at the font-size above
+window-padding-x = 6,4
+window-padding-y = 4,4
+
 # Fonts from install-desktop (Iosevka Fonts item), skipped when the file is missing
 config-file = ?fonts.ghostty
