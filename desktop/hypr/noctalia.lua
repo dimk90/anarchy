@@ -26,6 +26,11 @@ hl.bind("ALT + Tab",           hl.dsp.exec_cmd(ipc .. "window-switcher hold"))
 hl.bind("ALT + SHIFT + Tab",   hl.dsp.exec_cmd(ipc .. "window-switcher hold reverse"))
 hl.bind(mainMod .. " + F1",    hl.dsp.exec_cmd(ipc .. "panel-toggle kenn/keybind-cheatsheet:cheatsheet"))
 
+-- Screenshots are saved to ~/Pictures and copied to the clipboard, see [shell.screenshot] in the Noctalia docs
+hl.bind("Print",         hl.dsp.exec_cmd(ipc .. "screenshot-region"))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(ipc .. "screenshot-fullscreen"))
+hl.bind("ALT + Print",   hl.dsp.exec_cmd(ipc .. "screenshot-window"))
+
 -- Noctalia shows an OSD for these, the default wpctl/brightnessctl binds don't
 hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd(ipc .. "volume-up"),       { locked = true, repeating = true })
 hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd(ipc .. "volume-down"),     { locked = true, repeating = true })
