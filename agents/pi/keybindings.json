@@ -1,4 +1,5 @@
 {
+	"tui.editor.deleteWordBackward": ["ctrl+w", "alt+backspace", "ctrl+backspace"],
 	"tui.editor.deleteWordForward": ["ctrl+delete"],
 
 	"app.suspend": [],
