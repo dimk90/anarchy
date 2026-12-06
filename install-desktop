@@ -68,6 +68,12 @@ install_packages() {
     has_choice "$choices" 'noto fonts' && action_require_package 'noto-fonts'
     has_choice "$choices" 'ghostty'    && action_require_package 'ghostty'
 
+    # Secret Service for apps that store passwords and tokens, like browsers and git-credential-libsecret
+    if has_choice "$choices" 'gnome keyring'; then
+        action_require_package 'gnome-keyring'
+        action_require_package 'libsecret'
+    fi
+
     return 0
 }
 
@@ -191,11 +197,11 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty')
+    local items=('Noto Fonts' 'Ghostty' 'GNOME Keyring')
     local selected='*'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,Iosevka Fonts'
+        selected='Ghostty,GNOME Keyring,Iosevka Fonts'
     fi
 
     local choices
