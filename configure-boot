@@ -208,10 +208,12 @@ write_cmdline() {
     # mkinitcpio embeds it into the UKI's .cmdline PE section.
     # No rd.luks.* here: the crypttab line unlocks the root, and rd.luks.*
     # would restrict the initramfs to the devices it names.
+    # console=tty1 keeps kernel and systemd boot messages on tty1, even after
+    # a greeter on another VT (install-desktop uses tty2) takes the screen.
     #
     printf_section "Writing kernel cmdline\n"
 
-    local cmdline="root=/dev/mapper/${CRYPT_NAME} rootflags=subvol=@ rw"
+    local cmdline="root=/dev/mapper/${CRYPT_NAME} rootflags=subvol=@ rw console=tty1"
 
     action_request_permission 'for writing /etc/kernel/cmdline'
 
