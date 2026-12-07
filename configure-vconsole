@@ -110,6 +110,12 @@ install_mouse() {
     # to paste. Provides copy/paste across the vconsole (shell <-> micro) where
     # there is no X11/Wayland clipboard.
     #
+    # Also drop /etc/profile.d/gpm.sh, which runs disable-paste in every login
+    # shell on a console. greetd sources /etc/profile on the session VT, so its
+    # error flashes between the greeter and the desktop. disable-paste only
+    # keeps a new login from pasting the previous user's selection, which a
+    # single-user machine doesn't need.
+    #
     printf_section "Installing mouse support\n"
 
     ## Install gpm
@@ -123,6 +129,20 @@ install_mouse() {
         'as_root systemctl enable --now gpm.service'  \
         'enabled'
     assert $? "can't enable gpm.service"
+
+    ## Remove gpm profile script
+
+    # gpm marks no backup files, so pacman would restore an edited or removed
+    # script on update - NoExtract keeps it out
+    action_request_permission 'to remove gpm profile script'
+    action_run "Exclude ${STYLE_CLR}etc/profile.d/gpm.sh${STYLE_DIM} from pacman updates" \
+        "config_set_param '/etc/pacman.conf' '^NoExtract *= *etc/profile\.d/gpm\.sh$' 'options' $(check_sudo)" \
+        'done'
+    assert $? "can't modify /etc/pacman.conf"
+
+    action_run "Remove ${STYLE_CLR}/etc/profile.d/gpm.sh" \
+        'as_root rm -f /etc/profile.d/gpm.sh' 'done'
+    assert $? "can't remove /etc/profile.d/gpm.sh"
 }
 
 
