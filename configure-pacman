@@ -81,7 +81,7 @@ setup_reflector() {
     action_request_permission 'to exclude mirrorlist from pacman updates'
     action_run 'Exclude mirrorlist from pacman update' \
         "config_set_param '/etc/pacman.conf'  \
-                          '\s*NoExtract\s*=\s*etc/pacman.d/mirrorlist' \
+                          '\s*NoExtract\s*=\s*etc/pacman\.d/mirrorlist' \
                           'options' $(check_sudo)" \
         'done'
 }
