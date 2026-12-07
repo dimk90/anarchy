@@ -180,6 +180,40 @@ configure_fonts() {
 }
 
 
+configure_keyring() {
+    #
+    # Add pam_gnome_keyring to the TTY login and passwd PAM stacks. Login then
+    # unlocks the keyring with the user password, and passwd changes the keyring
+    # password with it. A greeter uses its own PAM file, which this leaves alone.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_keyring
+    #
+    printf_section "Configuring GNOME Keyring\n"
+
+    action_request_permission 'to modify PAM config'
+
+    # Appending is safe: PAM runs each type as its own stack in file order, so the
+    # lines land last in their auth and session stacks, where the Arch Wiki puts them
+    action_run "Add keyring auth to ${STYLE_CLR}/etc/pam.d/login" \
+        "config_set_param '/etc/pam.d/login' '^auth +optional +pam_gnome_keyring\.so' '' $(check_sudo)" \
+        'done'
+
+    action_run "Add keyring session to ${STYLE_CLR}/etc/pam.d/login" \
+        "config_set_param '/etc/pam.d/login' '^session +optional +pam_gnome_keyring\.so +auto_start' '' $(check_sudo)" \
+        'done'
+
+    action_run "Add keyring password to ${STYLE_CLR}/etc/pam.d/passwd" \
+        "config_set_param '/etc/pam.d/passwd' '^password +optional +pam_gnome_keyring\.so' '' $(check_sudo)" \
+        'done'
+
+    return 0
+}
+
+
 main() {
 
     ## Refuse to run as root
@@ -213,6 +247,7 @@ main() {
     configure_hyprland
     configure_noctalia
     has_choice "$choices" 'ghostty' && configure_ghostty
+    has_choice "$choices" 'gnome keyring' && configure_keyring
     has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
 
     printf_info "%b\n" 'run start-hyprland to start the desktop'
