@@ -25,6 +25,10 @@ GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
 # fontconfig reads the user's conf.d through /etc/fonts/conf.d/50-user.conf
 FONTCONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
 
+export GREETD_CONFIG='/etc/greetd/config.toml'
+# --user opens the greeter on the password step of the user who runs this script
+export GREETD_COMMAND="/usr/bin/noctalia-greeter-session -- --user ${USER}"
+
 
 ## Routines
 
@@ -43,6 +47,58 @@ has_iosevka_fonts() {
     is_command_available 'fc-list' || return 1
     fc-list -q 'Iosevka Text' || return 1
     fc-list -q 'Iosevka Term' || return 1
+    return 0
+}
+
+
+# shellcheck disable=SC2329
+greetd_set_command() {
+    #
+    # Set the command of the [default_session] in the greetd config to
+    # GREETD_COMMAND. Other sections and keys stay unchanged.
+    #
+    # Parameters:
+    #   $1 - prefix - (optional) - prefix command (e.g., 'sudo').
+    #
+    # Example:
+    #   greetd_set_command 'sudo'
+    #
+    local prefix="${1-}"
+
+    # The address range ends at the next section header, so [initial_session] keeps its command
+    $prefix sed -i -E "/^\[default_session\]/,/^\[/ s|^command *=.*|command = \"${GREETD_COMMAND}\"|" "$GREETD_CONFIG" || return 1
+
+    # sed succeeds without a match, so check that the command is in place
+    $prefix grep -qF "command = \"${GREETD_COMMAND}\"" "$GREETD_CONFIG"
+}
+
+
+verify_display_manager() {
+    #
+    # Check that no display manager other than greetd is enabled, because two
+    # display managers compete for the login screen on boot.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   verify_display_manager || exit 1
+    #
+    printf_section "Verifying Prerequisites\n"
+
+    # Enabling a display manager links its unit to this alias
+    local dm_link='/etc/systemd/system/display-manager.service'
+    local dm_unit=''
+    [[ -L $dm_link ]] && dm_unit=$(basename "$(readlink -f "$dm_link")")
+
+    if ! action_run 'Check enabled display manager'                          \
+                    "[ -z '$dm_unit' ] || [ '$dm_unit' = 'greetd.service' ]" \
+                    "${dm_unit:-none}"                                        \
+                    "$dm_unit"; then
+        printf_error "disable %s first: sudo systemctl disable %s\n" "$dm_unit" "$dm_unit"
+        return 1
+    fi
+
     return 0
 }
 
@@ -67,6 +123,9 @@ install_packages() {
     # Hyprland needs a sans-serif font to render text, Noto works without install-font
     has_choice "$choices" 'noto fonts' && action_require_package 'noto-fonts'
     has_choice "$choices" 'ghostty'    && action_require_package 'ghostty'
+
+    # Pulls greetd as a dependency
+    has_choice "$choices" 'noctalia greeter' && action_require_package 'noctalia-greeter'
 
     # Secret Service for apps that store passwords and tokens, like browsers and git-credential-libsecret
     if has_choice "$choices" 'gnome keyring'; then
@@ -184,14 +243,17 @@ configure_keyring() {
     #
     # Add pam_gnome_keyring to the TTY login and passwd PAM stacks. Login then
     # unlocks the keyring with the user password, and passwd changes the keyring
-    # password with it. A greeter uses its own PAM file, which this leaves alone.
+    # password with it. When the greeter is selected, also add it to the greetd
+    # PAM stack, because greetd doesn't use the login one.
     #
     # Parameters:
-    #   None.
+    #   $1 - choices - selection from action_choose_items.
     #
     # Example:
-    #   configure_keyring
+    #   configure_keyring "$choices"
     #
+    local choices="$1"
+
     printf_section "Configuring GNOME Keyring\n"
 
     action_request_permission 'to modify PAM config'
@@ -209,6 +271,46 @@ configure_keyring() {
     action_run "Add keyring password to ${STYLE_CLR}/etc/pam.d/passwd" \
         "config_set_param '/etc/pam.d/passwd' '^password +optional +pam_gnome_keyring\.so' '' $(check_sudo)" \
         'done'
+
+    has_choice "$choices" 'noctalia greeter' || return 0
+
+    action_run "Add keyring auth to ${STYLE_CLR}/etc/pam.d/greetd" \
+        "config_set_param '/etc/pam.d/greetd' '^auth +optional +pam_gnome_keyring\.so' '' $(check_sudo)" \
+        'done'
+
+    action_run "Add keyring session to ${STYLE_CLR}/etc/pam.d/greetd" \
+        "config_set_param '/etc/pam.d/greetd' '^session +optional +pam_gnome_keyring\.so +auto_start' '' $(check_sudo)" \
+        'done'
+
+    return 0
+}
+
+
+configure_greeter() {
+    #
+    # Make greetd start Noctalia Greeter, set up the greeter state and enable
+    # greetd. It starts on the next boot, so a running session is left alone.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_greeter
+    #
+    printf_section "Configuring Noctalia Greeter\n"
+
+    action_request_permission 'to configure greetd'
+
+    export -f greetd_set_command
+    action_run "Set greeter command in ${STYLE_CLR}${GREETD_CONFIG}" \
+        "greetd_set_command $(check_sudo)" 'done'
+
+    # Creates greeter.toml and sync.toml in /var/lib/noctalia-greeter
+    action_run 'Set up greeter state' \
+        "$(check_sudo) noctalia-greeter-apply-appearance --setup-system" 'done'
+
+    action_run "Enable ${STYLE_CLR}greetd.service" \
+        "$(check_sudo) systemctl enable greetd.service" 'done'
 
     return 0
 }
@@ -231,15 +333,19 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'GNOME Keyring')
+    local items=('Noto Fonts' 'Ghostty' 'GNOME Keyring' 'Noctalia Greeter')
     local selected='*'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,GNOME Keyring,Iosevka Fonts'
+        selected='Ghostty,GNOME Keyring,Noctalia Greeter,Iosevka Fonts'
     fi
 
     local choices
     choices=$(action_choose_items --selected "$selected" 'Confirm Optional Items' "${items[@]}") || return 0
+
+    ## Check prerequisites
+
+    has_choice "$choices" 'noctalia greeter' && { verify_display_manager || exit 1; }
 
     ## Install and configure
 
@@ -247,10 +353,15 @@ main() {
     configure_hyprland
     configure_noctalia
     has_choice "$choices" 'ghostty' && configure_ghostty
-    has_choice "$choices" 'gnome keyring' && configure_keyring
+    has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
+    has_choice "$choices" 'noctalia greeter' && configure_greeter
     has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
 
-    printf_info "%b\n" 'run start-hyprland to start the desktop'
+    if has_choice "$choices" 'noctalia greeter'; then
+        printf_info "%b\n" 'reboot to start the desktop from Noctalia Greeter'
+    else
+        printf_info "%b\n" 'run start-hyprland to start the desktop'
+    fi
 
     return 0
 }
