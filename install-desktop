@@ -27,7 +27,11 @@ FONTCONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
 
 export GREETD_CONFIG='/etc/greetd/config.toml'
 # --user opens the greeter on the password step of the user who runs this script
-export GREETD_COMMAND="/usr/bin/noctalia-greeter-session -- --user ${USER}"
+GREETD_COMMAND="/usr/bin/noctalia-greeter-session -- --user ${USER}"
+# Boot messages stay on tty1 (console=tty1 from configure-boot), so the screen
+# between the greeter and the desktop is empty. Must match desktop/greetd/vt.conf
+GREETD_VT='2'
+GREETD_DROPIN_DIR='/etc/systemd/system/greetd.service.d'
 # Noctalia Greeter reads sessions here before /usr/share, and no package owns it
 SESSIONS_DIR='/usr/local/share/wayland-sessions'
 
@@ -54,24 +58,31 @@ has_iosevka_fonts() {
 
 
 # shellcheck disable=SC2329
-greetd_set_command() {
+greetd_set_value() {
     #
-    # Set the command of the [default_session] in the greetd config to
-    # GREETD_COMMAND. Other sections and keys stay unchanged.
+    # Set an existing key in a section of the greetd config. Other sections
+    # and keys stay unchanged. Fails when the key is missing in the section.
     #
     # Parameters:
-    #   $1 - prefix - (optional) - prefix command (e.g., 'sudo').
+    #   $1 - section - section name without brackets.
+    #   $2 - key - key name.
+    #   $3 - value - TOML value, with quotes for a string.
+    #   $4 - prefix - (optional) - prefix command (e.g., 'sudo').
     #
     # Example:
-    #   greetd_set_command 'sudo'
+    #   greetd_set_value 'terminal' 'vt' '2' 'sudo'
     #
-    local prefix="${1-}"
+    local section="$1"
+    local key="$2"
+    local value="$3"
+    local prefix="${4-}"
 
-    # The address range ends at the next section header, so [initial_session] keeps its command
-    $prefix sed -i -E "/^\[default_session\]/,/^\[/ s|^command *=.*|command = \"${GREETD_COMMAND}\"|" "$GREETD_CONFIG" || return 1
+    # The address range ends at the next section header, so the same key
+    # in another section, like command in [initial_session], stays unchanged
+    $prefix sed -i -E "/^\[${section}\]/,/^\[/ s|^${key} *=.*|${key} = ${value}|" "$GREETD_CONFIG" || return 1
 
-    # sed succeeds without a match, so check that the command is in place
-    $prefix grep -qF "command = \"${GREETD_COMMAND}\"" "$GREETD_CONFIG"
+    # sed succeeds without a match, so check that the value is in place
+    $prefix grep -qxF "${key} = ${value}" "$GREETD_CONFIG"
 }
 
 
@@ -290,8 +301,8 @@ configure_keyring() {
 
 configure_greeter() {
     #
-    # Install the quiet Hyprland session, make greetd start Noctalia Greeter,
-    # set up the greeter state and enable greetd. It starts on the next boot,
+    # Install the quiet Hyprland session, make greetd start Noctalia Greeter
+    # on tty2, set up the greeter state and enable greetd. It starts on the next boot,
     # so a running session is left alone.
     #
     # Parameters:
@@ -314,9 +325,23 @@ configure_greeter() {
         'https://dimk90.github.io/anarchy/desktop/wayland-sessions/hyprland.desktop' \
         "$(check_sudo)"
 
-    export -f greetd_set_command
+    export -f greetd_set_value
     action_run "Set greeter command in ${STYLE_CLR}${GREETD_CONFIG}" \
-        "greetd_set_command $(check_sudo)" 'done'
+        "greetd_set_value 'default_session' 'command' '\"${GREETD_COMMAND}\"' $(check_sudo)" 'done'
+
+    action_run "Set greeter VT to ${STYLE_CLR}tty${GREETD_VT}" \
+        "greetd_set_value 'terminal' 'vt' '${GREETD_VT}' $(check_sudo)" 'done'
+
+    action_run "Create ${STYLE_CLR}${GREETD_DROPIN_DIR}" \
+        "$(check_sudo) mkdir -p ${GREETD_DROPIN_DIR}" 'done'
+    assert $? "can't create ${GREETD_DROPIN_DIR}"
+
+    action_install_file "${GREETD_DROPIN_DIR}/vt.conf" \
+        'https://dimk90.github.io/anarchy/desktop/greetd/vt.conf' \
+        "$(check_sudo)"
+
+    action_run 'Reload systemd units' \
+        "$(check_sudo) systemctl daemon-reload" 'done'
 
     # Creates greeter.toml and sync.toml in /var/lib/noctalia-greeter
     action_run 'Set up greeter state' \
