@@ -64,6 +64,7 @@ Selection Menus section.
   - `noctalia/`: Noctalia Shell config (`config.toml`)
   - `ghostty/`: Ghostty config (`config.ghostty`) and its font include (`fonts.ghostty`)
   - `fontconfig/`: fontconfig defaults (`50-iosevka.conf`)
+  - `wayland-sessions/`: Hyprland session for Noctalia Greeter that hides startup output (`hyprland.desktop`)
 - `doc/`: Step-by-step Arch install guides
   - `ALIASES.md` lists every alias, function and abbr the scripts install — update it when a script adds, changes or removes one
 - `font/`: Iosevka, Nerd Symbols, Noto Emoji fonts; `font/limine/` and `font/psf/` hold console/boot-menu fonts

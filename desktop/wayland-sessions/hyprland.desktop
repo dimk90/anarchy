@@ -1,0 +1,15 @@
+[Desktop Entry]
+# Replaces the stock /usr/share/wayland-sessions/hyprland.desktop in Noctalia Greeter:
+# it reads /usr/local/share first and skips later entries with the same Name.
+# Installed by install-desktop to /usr/local/share/wayland-sessions/hyprland.desktop,
+# where pacman updates don't overwrite it.
+#
+# greetd shows the session output on the TTY, so the "Welcome to Hyprland!" banner
+# and startup logs flash on screen. systemd-cat sends them to the journal instead:
+# journalctl -t hyprland
+Name=Hyprland
+Comment=An intelligent dynamic tiling Wayland compositor
+Exec=/usr/bin/systemd-cat -t hyprland /usr/bin/start-hyprland
+Type=Application
+DesktopNames=Hyprland
+Keywords=tiling;wayland;compositor;

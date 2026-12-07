@@ -28,6 +28,8 @@ FONTCONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
 export GREETD_CONFIG='/etc/greetd/config.toml'
 # --user opens the greeter on the password step of the user who runs this script
 export GREETD_COMMAND="/usr/bin/noctalia-greeter-session -- --user ${USER}"
+# Noctalia Greeter reads sessions here before /usr/share, and no package owns it
+SESSIONS_DIR='/usr/local/share/wayland-sessions'
 
 
 ## Routines
@@ -288,8 +290,9 @@ configure_keyring() {
 
 configure_greeter() {
     #
-    # Make greetd start Noctalia Greeter, set up the greeter state and enable
-    # greetd. It starts on the next boot, so a running session is left alone.
+    # Install the quiet Hyprland session, make greetd start Noctalia Greeter,
+    # set up the greeter state and enable greetd. It starts on the next boot,
+    # so a running session is left alone.
     #
     # Parameters:
     #   None.
@@ -300,6 +303,16 @@ configure_greeter() {
     printf_section "Configuring Noctalia Greeter\n"
 
     action_request_permission 'to configure greetd'
+
+    # greetd shows the session output on the TTY, so Hyprland startup logs flash
+    # on screen. This session has the stock Name, so it replaces the stock one in
+    # the greeter, and sends the output to the journal instead
+    as_root mkdir -p "$SESSIONS_DIR"
+    assert $? "can't create ${SESSIONS_DIR}"
+
+    action_install_file "${SESSIONS_DIR}/hyprland.desktop" \
+        'https://dimk90.github.io/anarchy/desktop/wayland-sessions/hyprland.desktop' \
+        "$(check_sudo)"
 
     export -f greetd_set_command
     action_run "Set greeter command in ${STYLE_CLR}${GREETD_CONFIG}" \
