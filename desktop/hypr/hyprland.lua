@@ -294,25 +294,27 @@ hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true, descr
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window" })
 
 -- 3. Workspaces
+-- Each monitor counts its own workspaces 1-10 (workspaces.lua)
+local workspaces = require("workspaces")
+
 -- Switch workspaces with mainMod + [0-9]
 -- Move active window to a workspace with mainMod + SHIFT + [0-9]
 for i = 1, 10 do
     local key = i % 10 -- 10 maps to key 0
-    hl.bind(mainMod .. " + " .. key,         hl.dsp.focus({ workspace = i}),          { description = "Focus workspace " .. i })
-    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }), { description = "Move window to workspace " .. i })
+    hl.bind(mainMod .. " + " .. key,         workspaces.focus(i), { description = "Focus workspace " .. i })
+    hl.bind(mainMod .. " + SHIFT + " .. key, workspaces.move(i),  { description = "Move window to workspace " .. i })
 end
 
 -- Go or move the active window to the next empty workspace on the current monitor
-hl.bind(mainMod .. " + N",         hl.dsp.focus({ workspace = "emptynm" }),       { description = "New workspace" })
-hl.bind(mainMod .. " + SHIFT + N", hl.dsp.window.move({ workspace = "emptynm" }), { description = "Move window to new workspace" })
+hl.bind(mainMod .. " + N",         workspaces.focus_empty(), { description = "New workspace" })
+hl.bind(mainMod .. " + SHIFT + N", workspaces.move_empty(),  { description = "Move window to new workspace" })
 
 -- Example special workspace (scratchpad)
 -- Disabled: SUPER + S opens the Noctalia control center (noctalia.lua)
 -- hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
 -- hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
 
--- Scroll through existing workspaces with mainMod + scroll, without wrapping around
-local workspaces = require("workspaces")
+-- Scroll through existing workspaces on the current monitor with mainMod + scroll, without wrapping around
 hl.bind(mainMod .. " + mouse_down", workspaces.scroll(1),  { description = "Next workspace" })
 hl.bind(mainMod .. " + mouse_up",   workspaces.scroll(-1), { description = "Previous workspace" })
 
@@ -383,6 +385,9 @@ hl.window_rule({
 --     no_anim = true,
 -- })
 -- overlayLayerRule:set_enabled(false)
+
+-- Pin each monitor's workspace block to it and name workspaces 1-10 (workspaces.lua)
+workspaces.setup()
 
 -- Hyprland-run windowrule
 hl.window_rule({
