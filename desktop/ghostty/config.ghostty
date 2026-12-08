@@ -13,5 +13,8 @@ font-size = 13.5
 window-padding-x = 6,4
 window-padding-y = 4,4
 
+# Shift+Insert pastes the clipboard, the default pastes the primary selection
+keybind = shift+insert=paste_from_clipboard
+
 # Fonts from install-desktop (Iosevka Fonts item), skipped when the file is missing
 config-file = ?fonts.ghostty
