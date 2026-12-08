@@ -154,7 +154,7 @@ install_packages() {
 
 configure_hyprland() {
     #
-    # Install hyprland.lua and noctalia.lua from the repo. Existing files are
+    # Install hyprland.lua, workspaces.lua and noctalia.lua from the repo. Existing files are
     # backed up to .bakN, so local edits survive in the backup. user.lua with
     # machine-specific settings is left to the user, hyprland.lua loads it if present.
     #
@@ -170,6 +170,7 @@ configure_hyprland() {
     assert $? "can't create ${HYPR_DIR}"
 
     action_install_file "${HYPR_DIR}/hyprland.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/hyprland.lua'
+    action_install_file "${HYPR_DIR}/workspaces.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/workspaces.lua'
     action_install_file "${HYPR_DIR}/noctalia.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/noctalia.lua'
 
     return 0

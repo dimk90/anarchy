@@ -298,9 +298,10 @@ end
 -- hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
 -- hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
 
--- Scroll through existing workspaces with mainMod + scroll
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+-- Scroll through existing workspaces with mainMod + scroll, without wrapping around
+local workspaces = require("workspaces")
+hl.bind(mainMod .. " + mouse_down", workspaces.scroll(1))
+hl.bind(mainMod .. " + mouse_up",   workspaces.scroll(-1))
 
 -- Wait between scroll binds. Wheel steps during the wait go to the window under the cursor
 hl.config({
