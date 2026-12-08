@@ -19,23 +19,29 @@ end)
 ---- KEYBINDINGS ----
 ---------------------
 
-hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))
-hl.bind(mainMod .. " + S",     hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"))
-hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(ipc .. "settings-toggle"))
-hl.bind("ALT + Tab",           hl.dsp.exec_cmd(ipc .. "window-switcher hold"))
-hl.bind("ALT + SHIFT + Tab",   hl.dsp.exec_cmd(ipc .. "window-switcher hold reverse"))
+-- "-- N. Name" headings and descriptions group and label binds in the keybind cheatsheet (SUPER + F1)
 
+-- 6. Shell
+hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"),                          { description = "Open launcher" })
+hl.bind(mainMod .. " + S",     hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"),                    { description = "Open control center" })
+hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(ipc .. "settings-toggle"),                               { description = "Open settings" })
+hl.bind(mainMod .. " + F1",    hl.dsp.exec_cmd(ipc .. "panel-toggle kenn/keybind-cheatsheet:cheatsheet"), { description = "Show keybinds" })
+hl.bind("ALT + Tab",           hl.dsp.exec_cmd(ipc .. "window-switcher hold"),                          { description = "Switch windows" })
+hl.bind("ALT + SHIFT + Tab",   hl.dsp.exec_cmd(ipc .. "window-switcher hold reverse"),                  { description = "Switch windows backwards" })
+
+-- 7. Screenshots
 -- Screenshots open the annotation editor to copy or save, see [shell.screenshot] in noctalia/config.toml
-hl.bind("Print",         hl.dsp.exec_cmd(ipc .. "screenshot-region"))
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd(ipc .. "screenshot-fullscreen"))
-hl.bind("ALT + Print",   hl.dsp.exec_cmd(ipc .. "screenshot-window"))
+hl.bind("Print",         hl.dsp.exec_cmd(ipc .. "screenshot-region"),     { description = "Screenshot region" })
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(ipc .. "screenshot-fullscreen"), { description = "Screenshot screen" })
+hl.bind("ALT + Print",   hl.dsp.exec_cmd(ipc .. "screenshot-window"),     { description = "Screenshot window" })
 
+-- 5. Media
 -- Noctalia shows an OSD for these, the default wpctl/brightnessctl binds don't
-hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd(ipc .. "volume-up"),       { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd(ipc .. "volume-down"),     { locked = true, repeating = true })
-hl.bind("XF86AudioMute",         hl.dsp.exec_cmd(ipc .. "volume-mute"),     { locked = true })
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(ipc .. "brightness-up"),   { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness-down"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd(ipc .. "volume-up"),       { locked = true, repeating = true, description = "Volume up" })
+hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd(ipc .. "volume-down"),     { locked = true, repeating = true, description = "Volume down" })
+hl.bind("XF86AudioMute",         hl.dsp.exec_cmd(ipc .. "volume-mute"),     { locked = true, description = "Mute audio" })
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(ipc .. "brightness-up"),   { locked = true, repeating = true, description = "Brightness up" })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness-down"), { locked = true, repeating = true, description = "Brightness down" })
 
 
 ---------------

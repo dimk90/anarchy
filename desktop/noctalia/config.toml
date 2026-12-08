@@ -15,3 +15,7 @@ save_to_file = false
 [wallpaper]
 # Animate the first wallpaper in from the plain Hyprland background at login
 transition_on_startup = true
+
+[plugins]
+# Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/noctalia.lua)
+enabled = ["kenn/keybind-cheatsheet"]

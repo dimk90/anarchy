@@ -21,6 +21,8 @@ set +o errexit # disable exit on non-zero exit code
 
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
+# Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/noctalia.lua)
+CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
 # fontconfig reads the user's conf.d through /etc/fonts/conf.d/50-user.conf
 FONTCONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
@@ -181,6 +183,8 @@ configure_noctalia() {
     #
     # Install the Noctalia config.toml from the repo. Settings changed in the
     # Noctalia GUI go to ~/.local/state/noctalia/settings.toml and win over it.
+    # Noctalia downloads the plugins enabled in config.toml when it starts, but a
+    # running Noctalia only reloads the config, so enable the plugin over IPC.
     #
     # Parameters:
     #   None.
@@ -194,6 +198,11 @@ configure_noctalia() {
     assert $? "can't create ${NOCTALIA_DIR}"
 
     action_install_file "${NOCTALIA_DIR}/config.toml" 'https://dimk90.github.io/anarchy/desktop/noctalia/config.toml'
+
+    if pgrep -x noctalia &> /dev/null; then
+        action_run "Enable plugin ${STYLE_CLR}${CHEATSHEET_PLUGIN}" \
+            "noctalia msg plugins enable '${CHEATSHEET_PLUGIN}'" 'done'
+    fi
 
     return 0
 }
@@ -400,6 +409,8 @@ main() {
     else
         printf_info "%b\n" 'run start-hyprland to start the desktop'
     fi
+
+    printf_info "%b\n" 'press SUPER + F1 to see all keybinds'
 
     if [ ! -f "${HYPR_DIR}/user.lua" ]; then
         printf_info "%b\n" "put machine-specific Hyprland settings (e.g. monitors) in ${HYPR_DIR}/user.lua"
