@@ -12,6 +12,11 @@ polkit_agent = true
 annotate = true
 save_to_file = false
 
+[shell.greeter_sync]
+# Copy wallpaper, colors, theme mode and font to Noctalia Greeter whenever they change.
+# Ignored when the greeter is not installed. install-desktop allows it without a password
+auto_sync = true
+
 [wallpaper]
 # Animate the first wallpaper in from the plain Hyprland background at login
 transition_on_startup = true

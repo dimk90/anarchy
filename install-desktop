@@ -141,8 +141,12 @@ install_packages() {
     has_choice "$choices" 'noto fonts' && action_require_package 'noto-fonts'
     has_choice "$choices" 'ghostty'    && action_require_package 'ghostty'
 
-    # Pulls greetd as a dependency
-    has_choice "$choices" 'noctalia greeter' && action_require_package 'noctalia-greeter'
+    # noctalia-greeter pulls greetd as a dependency. polkit is its optional
+    # dependency that authorizes appearance sync from Noctalia
+    if has_choice "$choices" 'noctalia greeter'; then
+        action_require_package 'noctalia-greeter'
+        action_require_package 'polkit'
+    fi
 
     # Secret Service for apps that store passwords and tokens, like browsers and git-credential-libsecret
     if has_choice "$choices" 'gnome keyring'; then
@@ -315,8 +319,9 @@ configure_keyring() {
 configure_greeter() {
     #
     # Install the quiet Hyprland session, make greetd start Noctalia Greeter
-    # on VT 7, set up the greeter state and enable greetd. It starts on the next
-    # boot, so a running session is left alone.
+    # on VT 7, set up the greeter state, allow appearance sync without a password
+    # and enable greetd. It starts on the next boot, so a running session is
+    # left alone.
     #
     # Parameters:
     #   None.
@@ -355,6 +360,11 @@ configure_greeter() {
     # Creates greeter.toml and sync.toml in /var/lib/noctalia-greeter
     action_run 'Set up greeter state' \
         "$(check_sudo) noctalia-greeter-apply-appearance --setup-system" 'done'
+
+    # The polkit rule covers only the constrained appearance sync, so Noctalia's
+    # auto_sync (config.toml) copies wallpaper and colors without a prompt
+    action_run "Allow passwordless appearance sync for ${STYLE_CLR}${USER}" \
+        "$(check_sudo) noctalia-greeter passwordless-sync enable '${USER}'" 'done'
 
     action_run "Enable ${STYLE_CLR}greetd.service" \
         "$(check_sudo) systemctl enable greetd.service" 'done'
