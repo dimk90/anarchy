@@ -1,6 +1,7 @@
 -- Hyprland 0.57.2 config (example/hyprland.lua), adapted for Noctalia:
 --   - binds for tools that are not installed and binds Noctalia takes over are commented out
 --   - Noctalia autostart, binds and rules come from noctalia.lua, loaded at the end
+--   - machine-specific settings (e.g. monitors) go to user.lua, loaded last if it exists
 --   - the terminal is Ghostty, opened through D-Bus for fast new windows
 
 -- Refer to the wiki for more information.
@@ -372,3 +373,9 @@ hl.window_rule({
 
 -- Noctalia Shell: autostart, binds and rules
 require("noctalia")
+
+-- Machine-specific settings, written by the user and never installed by install-desktop.
+-- Loaded last, so they override anything above.
+if package.searchpath("user", package.path) then
+    require("user")
+end

@@ -60,7 +60,7 @@ Selection Menus section.
 - `boot/`: Limine bootloader config, kernel cmdline, pacman hooks
 - `cli/`: Config files for bat, eza, fzf helpers, git theming
 - `desktop/`: Desktop configs for `install-desktop`
-  - `hypr/`: Hyprland config (`hyprland.lua`) and Noctalia integration (`noctalia.lua`)
+  - `hypr/`: Hyprland config (`hyprland.lua`) and Noctalia integration (`noctalia.lua`). `hyprland.lua` also loads the user-owned `user.lua` if it exists, which is never installed
   - `noctalia/`: Noctalia Shell config (`config.toml`)
   - `ghostty/`: Ghostty config (`config.ghostty`) and its font include (`fonts.ghostty`)
   - `fontconfig/`: fontconfig defaults (`50-iosevka.conf`)

@@ -153,7 +153,8 @@ install_packages() {
 configure_hyprland() {
     #
     # Install hyprland.lua and noctalia.lua from the repo. Existing files are
-    # backed up to .bakN, so local edits survive in the backup.
+    # backed up to .bakN, so local edits survive in the backup. user.lua with
+    # machine-specific settings is left to the user, hyprland.lua loads it if present.
     #
     # Parameters:
     #   None.
@@ -399,6 +400,10 @@ main() {
         printf_info "%b\n" 'reboot to start the desktop from Noctalia Greeter'
     else
         printf_info "%b\n" 'run start-hyprland to start the desktop'
+    fi
+
+    if [ ! -f "${HYPR_DIR}/user.lua" ]; then
+        printf_info "%b\n" "put machine-specific Hyprland settings (e.g. monitors) in ${HYPR_DIR}/user.lua"
     fi
 
     return 0
