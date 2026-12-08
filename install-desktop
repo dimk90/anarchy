@@ -29,9 +29,11 @@ export GREETD_CONFIG='/etc/greetd/config.toml'
 # --user opens the greeter on the password step of the user who runs this script
 GREETD_COMMAND="/usr/bin/noctalia-greeter-session -- --user ${USER}"
 # Boot messages stay on tty1 (console=tty1 from configure-boot), so the screen
-# between the greeter and the desktop is empty. Must match desktop/greetd/vt.conf
-GREETD_VT='2'
-GREETD_DROPIN_DIR='/etc/systemd/system/greetd.service.d'
+# between the greeter and the desktop is empty. logind starts gettys only on
+# tty1-6 (NAutoVTs=6), so VT 7 needs no Conflicts= drop-in
+GREETD_VT='7'
+# Drop-in from earlier runs that put greetd on tty2
+GREETD_OLD_DROPIN='/etc/systemd/system/greetd.service.d/vt.conf'
 # Noctalia Greeter reads sessions here before /usr/share, and no package owns it
 SESSIONS_DIR='/usr/local/share/wayland-sessions'
 
@@ -303,8 +305,8 @@ configure_keyring() {
 configure_greeter() {
     #
     # Install the quiet Hyprland session, make greetd start Noctalia Greeter
-    # on tty2, set up the greeter state and enable greetd. It starts on the next boot,
-    # so a running session is left alone.
+    # on VT 7, set up the greeter state and enable greetd. It starts on the next
+    # boot, so a running session is left alone.
     #
     # Parameters:
     #   None.
@@ -333,16 +335,12 @@ configure_greeter() {
     action_run "Set greeter VT to ${STYLE_CLR}tty${GREETD_VT}" \
         "greetd_set_value 'terminal' 'vt' '${GREETD_VT}' $(check_sudo)" 'done'
 
-    action_run "Create ${STYLE_CLR}${GREETD_DROPIN_DIR}" \
-        "$(check_sudo) mkdir -p ${GREETD_DROPIN_DIR}" 'done'
-    assert $? "can't create ${GREETD_DROPIN_DIR}"
-
-    action_install_file "${GREETD_DROPIN_DIR}/vt.conf" \
-        'https://dimk90.github.io/anarchy/desktop/greetd/vt.conf' \
-        "$(check_sudo)"
-
-    action_run 'Reload systemd units' \
-        "$(check_sudo) systemctl daemon-reload" 'done'
+    # The old drop-in kept getty off tty2, which no longer needs it
+    if [ -e "$GREETD_OLD_DROPIN" ]; then
+        action_run "Remove ${STYLE_CLR}${GREETD_OLD_DROPIN}" \
+            "$(check_sudo) rm -f ${GREETD_OLD_DROPIN} && $(check_sudo) systemctl daemon-reload" 'done'
+        assert $? "can't remove ${GREETD_OLD_DROPIN}"
+    fi
 
     # Creates greeter.toml and sync.toml in /var/lib/noctalia-greeter
     action_run 'Set up greeter state' \
