@@ -67,6 +67,9 @@ Selection Menus section.
   - `wayland-sessions/`: Hyprland session for Noctalia Greeter that hides startup output (`hyprland.desktop`)
 - `doc/`: Step-by-step Arch install guides
   - `ALIASES.md` lists every alias, function and abbr the scripts install — update it when a script adds, changes or removes one
+  - `guides/` is a local symlink to the user's Obsidian notes with the install guides, not tracked in the repo.
+    After changing a script or its config assets, suggest the matching update for the guide note that covers it,
+    and edit the note only after the user confirms
 - `font/`: Iosevka, Nerd Symbols, Noto Emoji fonts; `font/limine/` and `font/psf/` hold console/boot-menu fonts
 - `marimo/`: Marimo notebook config (`pyproject.toml`) and custom CSS styles
 - `micro/`: Micro editor keybindings, settings, and plugins
