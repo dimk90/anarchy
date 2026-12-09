@@ -27,7 +27,7 @@ hl.monitor({
 
 -- Set programs that you use
 local terminal    = "ghostty +new-window"
-local fileManager = "dolphin"
+local fileManager = "luciole"
 local menu        = "hyprlauncher"
 
 

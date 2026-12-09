@@ -140,12 +140,16 @@ install_packages() {
     # Hyprland needs a sans-serif font to render text, Noto works without install-font
     has_choice "$choices" 'noto fonts' && action_require_package 'noto-fonts'
     has_choice "$choices" 'ghostty'    && action_require_package 'ghostty'
+    # Opened with SUPER + E (desktop/hypr/hyprland.lua)
+    has_choice "$choices" 'file manager - luciole' && action_require_package 'luciole'
 
     # noctalia-greeter pulls greetd as a dependency. polkit is its optional
-    # dependency that authorizes appearance sync from Noctalia
-    if has_choice "$choices" 'noctalia greeter'; then
+    # dependency that authorizes appearance sync from Noctalia, and AccountsService
+    # shows the avatar set in Noctalia on the login screen
+    if has_choice "$choices" 'greeter - noctalia'; then
         action_require_package 'noctalia-greeter'
         action_require_package 'polkit'
+        action_require_package 'accountsservice'
     fi
 
     # Secret Service for apps that store passwords and tokens, like browsers and git-credential-libsecret
@@ -302,7 +306,7 @@ configure_keyring() {
         "config_set_param '/etc/pam.d/passwd' '^password +optional +pam_gnome_keyring\.so' '' $(check_sudo)" \
         'done'
 
-    has_choice "$choices" 'noctalia greeter' || return 0
+    has_choice "$choices" 'greeter - noctalia' || return 0
 
     action_run "Add keyring auth to ${STYLE_CLR}/etc/pam.d/greetd" \
         "config_set_param '/etc/pam.d/greetd' '^auth +optional +pam_gnome_keyring\.so' '' $(check_sudo)" \
@@ -319,8 +323,8 @@ configure_keyring() {
 configure_greeter() {
     #
     # Install the quiet Hyprland session, make greetd start Noctalia Greeter
-    # on VT 7, set up the greeter state, allow appearance sync without a password
-    # and enable greetd. It starts on the next boot, so a running session is
+    # on VT 7, set up the greeter state, allow appearance sync without a password,
+    # enable AccountsService for avatars and enable greetd. It starts on the next boot, so a running session is
     # left alone.
     #
     # Parameters:
@@ -366,6 +370,11 @@ configure_greeter() {
     action_run "Allow passwordless appearance sync for ${STYLE_CLR}${USER}" \
         "$(check_sudo) noctalia-greeter passwordless-sync enable '${USER}'" 'done'
 
+    # Started now too, so Noctalia can store the avatar before the next login.
+    # Noctalia writes its avatar_path to the user's IconFile, which the greeter reads
+    action_run "Enable ${STYLE_CLR}accounts-daemon.service" \
+        "$(check_sudo) systemctl enable --now accounts-daemon.service" 'done'
+
     action_run "Enable ${STYLE_CLR}greetd.service" \
         "$(check_sudo) systemctl enable greetd.service" 'done'
 
@@ -390,11 +399,11 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'GNOME Keyring' 'Noctalia Greeter')
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'GNOME Keyring' 'Greeter - Noctalia')
     local selected='*'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,GNOME Keyring,Noctalia Greeter,Iosevka Fonts'
+        selected='Ghostty,File Manager - Luciole,GNOME Keyring,Greeter - Noctalia,Iosevka Fonts'
     fi
 
     local choices
@@ -402,7 +411,7 @@ main() {
 
     ## Check prerequisites
 
-    has_choice "$choices" 'noctalia greeter' && { verify_display_manager || exit 1; }
+    has_choice "$choices" 'greeter - noctalia' && { verify_display_manager || exit 1; }
 
     ## Install and configure
 
@@ -411,10 +420,10 @@ main() {
     configure_noctalia
     has_choice "$choices" 'ghostty' && configure_ghostty
     has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
-    has_choice "$choices" 'noctalia greeter' && configure_greeter
+    has_choice "$choices" 'greeter - noctalia' && configure_greeter
     has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
 
-    if has_choice "$choices" 'noctalia greeter'; then
+    if has_choice "$choices" 'greeter - noctalia'; then
         printf_info "%b\n" 'reboot to start the desktop from Noctalia Greeter'
     else
         printf_info "%b\n" 'run start-hyprland to start the desktop'
