@@ -163,7 +163,7 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-vconsole | bash
 ### micro ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white) ![Ubuntu 24.04 LTS](https://img.shields.io/badge/Ubuntu_24.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)
 
 Install and configure the Micro text editor — settings, keybindings, default
-editor, and clipboard support. The keybindings add a `movelines` Lua plugin that
+editor, `EDITOR` passthrough for `sudo`, and clipboard support. The keybindings add a `movelines` Lua plugin that
 fixes the view not scrolling when a selection is moved up past the top edge with
 Alt+Up:
 ```bash

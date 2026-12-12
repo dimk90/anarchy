@@ -29,7 +29,7 @@ main() {
 
     local choices
     choices=$(action_choose_items 'Confirm Items' \
-                  'Settings' 'Keybindings' 'Default Editor' 'Clipboard Support') || return 0
+                  'Settings' 'Keybindings' 'Default Editor' 'Sudo Editor' 'Clipboard Support') || return 0
 
     # Empty choice means nothing to do -> exit
     if [ -z "$choices" ]; then
@@ -85,6 +85,19 @@ main() {
     if has_choice "$choices" 'default editor'; then
         shells="$(env_set_permanent 'EDITOR' 'micro')"
         [ -n "$shells" ] && action_run "Set EDITOR to micro for ${STYLE_CLR}${STYLE_BOLD}$shells"
+    fi
+
+    # Keep the user's EDITOR through sudo, so that `sudo systemctl edit` opens it
+    if has_choice "$choices" 'sudo editor'; then
+        action_request_permission 'to install /etc/sudoers.d/editor'
+        action_install_file '/etc/sudoers.d/editor'                   \
+                            'https://dimk90.github.io/anarchy/sudo/editor' \
+                            "$(check_sudo)" '0440'
+
+        action_run "Validate ${STYLE_CLR}/etc/sudoers.d/editor"  \
+            "$(check_sudo) visudo -cf /etc/sudoers.d/editor"     \
+            'parsed'
+        assert $? 'visudo rejected /etc/sudoers.d/editor'
     fi
 
     return 0
