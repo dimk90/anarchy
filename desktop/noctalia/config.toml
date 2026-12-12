@@ -5,6 +5,9 @@
 [shell]
 # Hyprland ships no polkit agent, without one apps asking for admin rights fail or hang
 polkit_agent = true
+# Set the font directly instead of relying on the sans-serif default from fontconfig/50-iosevka.conf
+font_family = "Iosevka Text"
+lang = "en"
 
 [shell.screenshot]
 # Every screenshot opens the annotation editor: Enter or Ctrl+C copies to the clipboard,
@@ -16,6 +19,11 @@ save_to_file = false
 # Copy wallpaper, colors, theme mode and font to Noctalia Greeter whenever they change.
 # Ignored when the greeter is not installed. install-desktop allows it without a password
 auto_sync = true
+
+[theme]
+# Dark mode with colors taken from the wallpaper (defaults: follow and the built-in Noctalia palette)
+shell_mode = "dark"
+source = "wallpaper"
 
 [wallpaper]
 # Animate the first wallpaper in from the plain Hyprland background at login
