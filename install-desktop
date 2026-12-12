@@ -24,8 +24,8 @@ NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 # Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/shell.lua)
 CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
-# fontconfig reads the user's conf.d through /etc/fonts/conf.d/50-user.conf
-FONTCONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d"
+# System-wide, so root's fc-cache applies it too (see configure_fonts)
+FONTCONFIG_CONF='/etc/fonts/conf.d/50-iosevka.conf'
 
 export GREETD_CONFIG='/etc/greetd/config.toml'
 # --user opens the greeter on the password step of the user who runs this script
@@ -34,8 +34,6 @@ GREETD_COMMAND="/usr/bin/noctalia-greeter-session -- --user ${USER}"
 # between the greeter and the desktop is empty. logind starts gettys only on
 # tty1-6 (NAutoVTs=6), so VT 7 needs no Conflicts= drop-in
 GREETD_VT='7'
-# Drop-in from earlier runs that put greetd on tty2
-GREETD_OLD_DROPIN='/etc/systemd/system/greetd.service.d/vt.conf'
 # Noctalia Greeter reads sessions here before /usr/share, and no package owns it
 SESSIONS_DIR='/usr/local/share/wayland-sessions'
 
@@ -251,6 +249,12 @@ configure_fonts() {
     # selected, also install fonts.ghostty, which config.ghostty loads, because
     # Ghostty ignores the fontconfig defaults.
     #
+    # fontconfig stores the generic family of each font (sans-serif, monospace)
+    # in the font cache, and uses the newest of the system and user caches.
+    # The file goes to /etc/fonts/conf.d, so every cache build applies it,
+    # including `sudo fc-cache -f` from install-font, which never reads
+    # ~/.config/fontconfig.
+    #
     # Parameters:
     #   $1 - choices - selection from action_choose_items.
     #
@@ -261,10 +265,10 @@ configure_fonts() {
 
     printf_section "Configuring Fonts\n"
 
-    mkdir -p "$FONTCONFIG_DIR"
-    assert $? "can't create ${FONTCONFIG_DIR}"
+    action_install_file "$FONTCONFIG_CONF" 'https://dimk90.github.io/anarchy/desktop/fontconfig/50-iosevka.conf' "$(check_sudo)"
 
-    action_install_file "${FONTCONFIG_DIR}/50-iosevka.conf" 'https://dimk90.github.io/anarchy/desktop/fontconfig/50-iosevka.conf'
+    # Fonts cached before the file existed keep no generic family
+    action_run 'Rebuild font cache' "$(check_sudo) fc-cache -f" 'done'
 
     has_choice "$choices" 'ghostty' &&
         action_install_file "${GHOSTTY_DIR}/fonts.ghostty" 'https://dimk90.github.io/anarchy/desktop/ghostty/fonts.ghostty'
@@ -353,13 +357,6 @@ configure_greeter() {
 
     action_run "Set greeter VT to ${STYLE_CLR}tty${GREETD_VT}" \
         "greetd_set_value 'terminal' 'vt' '${GREETD_VT}' $(check_sudo)" 'done'
-
-    # The old drop-in kept getty off tty2, which no longer needs it
-    if [ -e "$GREETD_OLD_DROPIN" ]; then
-        action_run "Remove ${STYLE_CLR}${GREETD_OLD_DROPIN}" \
-            "$(check_sudo) rm -f ${GREETD_OLD_DROPIN} && $(check_sudo) systemctl daemon-reload" 'done'
-        assert $? "can't remove ${GREETD_OLD_DROPIN}"
-    fi
 
     # Creates greeter.toml and sync.toml in /var/lib/noctalia-greeter
     action_run 'Set up greeter state' \
