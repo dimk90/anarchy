@@ -32,8 +32,10 @@ export GREETD_CONFIG='/etc/greetd/config.toml'
 GREETD_COMMAND="/usr/bin/noctalia-greeter-session -- --user ${USER}"
 # Boot messages stay on tty1 (console=tty1 from configure-boot), so the screen
 # between the greeter and the desktop is empty. logind starts gettys only on
-# tty1-6 (NAutoVTs=6), so VT 7 needs no Conflicts= drop-in
+# tty1-6 (NAutoVTs=6), so VT 7 needs no Conflicts= drop-in.
+# desktop/greetd/hide-cursor.conf hard-codes tty7, so keep the two in sync.
 GREETD_VT='7'
+GREETD_DROPIN_DIR='/etc/systemd/system/greetd.service.d'
 # Noctalia Greeter reads sessions here before /usr/share, and no package owns it
 SESSIONS_DIR='/usr/local/share/wayland-sessions'
 
@@ -327,8 +329,8 @@ configure_keyring() {
 configure_greeter() {
     #
     # Install the quiet Hyprland session, make greetd start Noctalia Greeter
-    # on VT 7, set up the greeter state, allow appearance sync without a password,
-    # enable AccountsService for avatars and enable greetd. It starts on the next boot, so a running session is
+    # on VT 7 with its cursor hidden, set up the greeter state, allow appearance
+    # sync without a password, enable AccountsService for avatars and enable greetd. It starts on the next boot, so a running session is
     # left alone.
     #
     # Parameters:
@@ -357,6 +359,14 @@ configure_greeter() {
 
     action_run "Set greeter VT to ${STYLE_CLR}tty${GREETD_VT}" \
         "greetd_set_value 'terminal' 'vt' '${GREETD_VT}' $(check_sudo)" 'done'
+
+    # Hides the VT cursor that blinks between the greeter and Hyprland
+    as_root mkdir -p "$GREETD_DROPIN_DIR"
+    assert $? "can't create ${GREETD_DROPIN_DIR}"
+
+    action_install_file "${GREETD_DROPIN_DIR}/hide-cursor.conf" \
+        'https://dimk90.github.io/anarchy/desktop/greetd/hide-cursor.conf' \
+        "$(check_sudo)"
 
     # Creates greeter.toml and sync.toml in /var/lib/noctalia-greeter
     action_run 'Set up greeter state' \
