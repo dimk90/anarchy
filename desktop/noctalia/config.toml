@@ -11,7 +11,7 @@ lang = "en"
 
 [shell.screenshot]
 # Every screenshot opens the annotation editor: Enter or Ctrl+C copies to the clipboard,
-# Ctrl+S saves to ~/Pictures, Esc closes without copying
+# Ctrl+S also saves to ~/Pictures, both close the editor. Esc closes without copying
 annotate = true
 save_to_file = false
 
