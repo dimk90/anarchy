@@ -27,5 +27,5 @@ transition_on_startup = true
 label_source = "name"
 
 [plugins]
-# Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/noctalia.lua)
+# Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/shell.lua)
 enabled = ["kenn/keybind-cheatsheet"]

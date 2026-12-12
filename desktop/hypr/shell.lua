@@ -1,4 +1,5 @@
--- Noctalia Shell integration for Hyprland, loaded by hyprland.lua with require("noctalia")
+-- Noctalia Shell integration for Hyprland, loaded by hyprland.lua with require("shell")
+-- Not named noctalia.lua: the Noctalia Hyprland color template writes and deletes that file
 -- Source: https://docs.noctalia.dev/noctalia/compositor-settings/hyprland/
 
 -- Each required file is a separate Lua scope, so hyprland.lua locals are not visible here

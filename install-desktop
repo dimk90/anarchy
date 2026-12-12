@@ -21,7 +21,7 @@ set +o errexit # disable exit on non-zero exit code
 
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
-# Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/noctalia.lua)
+# Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/shell.lua)
 CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
 # fontconfig reads the user's conf.d through /etc/fonts/conf.d/50-user.conf
@@ -164,7 +164,7 @@ install_packages() {
 
 configure_hyprland() {
     #
-    # Install hyprland.lua, workspaces.lua and noctalia.lua from the repo. Existing files are
+    # Install hyprland.lua, workspaces.lua and shell.lua from the repo. Existing files are
     # backed up to .bakN, so local edits survive in the backup. user.lua with
     # machine-specific settings is left to the user, hyprland.lua loads it if present.
     #
@@ -181,7 +181,7 @@ configure_hyprland() {
 
     action_install_file "${HYPR_DIR}/hyprland.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/hyprland.lua'
     action_install_file "${HYPR_DIR}/workspaces.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/workspaces.lua'
-    action_install_file "${HYPR_DIR}/noctalia.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/noctalia.lua'
+    action_install_file "${HYPR_DIR}/shell.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/shell.lua'
 
     return 0
 }

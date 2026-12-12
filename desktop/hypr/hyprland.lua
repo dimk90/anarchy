@@ -1,6 +1,6 @@
 -- Hyprland 0.57.2 config (example/hyprland.lua), adapted for Noctalia:
 --   - binds for tools that are not installed and binds Noctalia takes over are commented out
---   - Noctalia autostart, binds and rules come from noctalia.lua, loaded at the end
+--   - Noctalia autostart, binds and rules come from shell.lua, loaded at the end
 --   - machine-specific settings (e.g. monitors) go to user.lua, loaded last if it exists
 --   - the terminal is Ghostty, opened through D-Bus for fast new windows
 
@@ -273,7 +273,7 @@ local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 -- 1. Applications
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal),    { description = "Open terminal" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "Open file manager" })
--- Disabled: hyprlauncher is not installed, the Noctalia launcher is on SUPER + Space (noctalia.lua)
+-- Disabled: hyprlauncher is not installed, the Noctalia launcher is on SUPER + Space (shell.lua)
 -- hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 
 -- 2. Windows
@@ -310,7 +310,7 @@ hl.bind(mainMod .. " + N",         workspaces.focus_empty(), { description = "Ne
 hl.bind(mainMod .. " + SHIFT + N", workspaces.move_empty(),  { description = "Move window to new workspace" })
 
 -- Example special workspace (scratchpad)
--- Disabled: SUPER + S opens the Noctalia control center (noctalia.lua)
+-- Disabled: SUPER + S opens the Noctalia control center (shell.lua)
 -- hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
 -- hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
 
@@ -330,12 +330,12 @@ hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2
 
 -- 5. Media
 -- Laptop multimedia keys for volume and LCD brightness
--- Disabled: Noctalia binds change the volume and show an OSD (noctalia.lua)
+-- Disabled: Noctalia binds change the volume and show an OSD (shell.lua)
 -- hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 -- hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
 -- hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true })
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true, description = "Mute microphone" })
--- Disabled: brightnessctl is not installed, Noctalia binds change the brightness and show an OSD (noctalia.lua)
+-- Disabled: brightnessctl is not installed, Noctalia binds change the brightness and show an OSD (shell.lua)
 -- hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true })
 -- hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true })
 
@@ -399,7 +399,7 @@ hl.window_rule({
 })
 
 -- Noctalia Shell: autostart, binds and rules
-require("noctalia")
+require("shell")
 
 -- Machine-specific settings, written by the user and never installed by install-desktop.
 -- Loaded last, so they override anything above.
