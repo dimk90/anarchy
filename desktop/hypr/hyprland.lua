@@ -1,6 +1,7 @@
 -- Hyprland 0.57.2 config (example/hyprland.lua), adapted for Noctalia:
 --   - binds for tools that are not installed and binds Noctalia takes over are commented out
 --   - Noctalia autostart, binds and rules come from shell.lua, loaded at the end
+--   - border colors come from noctalia.lua, written by the Noctalia Hyprland template
 --   - machine-specific settings (e.g. monitors) go to user.lua, loaded last if it exists
 --   - the terminal is Ghostty, opened through D-Bus for fast new windows
 
@@ -400,6 +401,12 @@ hl.window_rule({
 
 -- Noctalia Shell: autostart, binds and rules
 require("shell")
+
+-- Border colors from the Noctalia Hyprland template (noctalia/config.toml). The file appears
+-- after Noctalia's first start. With this line here, the template appends nothing to this file.
+if package.searchpath("noctalia", package.path) then
+    require("noctalia").apply_theme()
+end
 
 -- Machine-specific settings, written by the user and never installed by install-desktop.
 -- Loaded last, so they override anything above.

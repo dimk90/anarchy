@@ -25,6 +25,12 @@ auto_sync = true
 shell_mode = "dark"
 source = "wallpaper"
 
+[theme.templates]
+enable_builtin_templates = true
+# Writes ~/.config/hypr/noctalia.lua with border colors, hypr/hyprland.lua applies them.
+# A later file replaces this list, so ghostty.toml repeats "hyprland"
+builtin_ids = ["hyprland"]
+
 [wallpaper]
 # Animate the first wallpaper in from the plain Hyprland background at login
 transition_on_startup = true
