@@ -35,6 +35,18 @@ enable_builtin_templates = true
 [wallpaper]
 # Animate the first wallpaper in from the plain Hyprland background at login
 transition_on_startup = true
+# Browsed by the wallpaper picker. The Wallhaven plugin saves downloads here.
+# install-desktop creates it (WALLPAPER_DIR)
+directory = "~/Pictures/Wallpapers"
+
+[bar.default]
+# Default start lane with the Wallhaven button in place of the wallpaper picker one,
+# the center and end lanes keep their defaults
+start = ["launcher", "wallhaven", "workspaces"]
+
+[widget.wallhaven]
+# Opens the Wallhaven panel to search wallhaven.cc and apply a wallpaper
+type = "noctalia/wallhaven:wallhaven"
 
 [widget.workspaces]
 # Show workspace names: each monitor numbers its workspaces 1-10, while IDs on the second
@@ -43,4 +55,5 @@ label_source = "name"
 
 [plugins]
 # Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/shell.lua)
-enabled = ["kenn/keybind-cheatsheet"]
+# Wallhaven: wallpaper browser, opened from the bar (needs python and imagemagick)
+enabled = ["kenn/keybind-cheatsheet", "noctalia/wallhaven"]

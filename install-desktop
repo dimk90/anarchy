@@ -25,6 +25,10 @@ NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
 # Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/shell.lua)
 CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
+# Enabled in desktop/noctalia/config.toml, opened from the bar
+WALLHAVEN_PLUGIN='noctalia/wallhaven'
+# Same as [wallpaper] directory in desktop/noctalia/config.toml
+WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
 # System-wide, so root's fc-cache applies it too (see configure_fonts)
 FONTCONFIG_CONF='/etc/fonts/conf.d/50-iosevka.conf'
@@ -170,6 +174,9 @@ install_packages() {
 
     action_require_package 'hyprland'
     action_require_package 'noctalia'
+    # The Wallhaven plugin crops wallpapers with a python helper and imagemagick
+    action_require_package 'python'
+    action_require_package 'imagemagick'
 
     # Hyprland needs a sans-serif font to render text, Noto works without install-font
     has_choice "$choices" 'noto fonts' && action_require_package 'noto-fonts'
@@ -223,10 +230,11 @@ configure_hyprland() {
 
 configure_noctalia() {
     #
-    # Install the Noctalia config.toml from the repo. Settings changed in the
-    # Noctalia GUI go to ~/.local/state/noctalia/settings.toml and win over it.
+    # Install the Noctalia config.toml from the repo and create the wallpaper
+    # directory. Settings changed in the Noctalia GUI go to
+    # ~/.local/state/noctalia/settings.toml and win over it.
     # Noctalia downloads the plugins enabled in config.toml when it starts, but a
-    # running Noctalia only reloads the config, so enable the plugin over IPC.
+    # running Noctalia only reloads the config, so enable the plugins over IPC.
     # Turn on the color templates for Hyprland and the selected apps. Runs after
     # configure_ghostty, because the Ghostty template fails without its config.
     #
@@ -245,6 +253,8 @@ configure_noctalia() {
 
     action_install_file "${NOCTALIA_DIR}/config.toml" 'https://dimk90.github.io/anarchy/desktop/noctalia/config.toml'
 
+    action_run "Create ${STYLE_CLR}${WALLPAPER_DIR}" "mkdir -p '${WALLPAPER_DIR}'" 'done'
+
     # hyprland writes border colors to hypr/noctalia.lua, which hyprland.lua applies
     local builtin=('hyprland')
     has_choice "$choices" 'ghostty' && builtin+=('ghostty')
@@ -260,8 +270,11 @@ configure_noctalia() {
     assert $? "can't write ${NOCTALIA_TEMPLATES}"
 
     if pgrep -x noctalia &> /dev/null; then
-        action_run "Enable plugin ${STYLE_CLR}${CHEATSHEET_PLUGIN}" \
-            "noctalia msg plugins enable '${CHEATSHEET_PLUGIN}'" 'done'
+        local plugin
+        for plugin in "$CHEATSHEET_PLUGIN" "$WALLHAVEN_PLUGIN"; do
+            action_run "Enable plugin ${STYLE_CLR}${plugin}" \
+                "noctalia msg plugins enable '${plugin}'" 'done'
+        done
     fi
 
     return 0
