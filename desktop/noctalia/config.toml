@@ -24,12 +24,13 @@ auto_sync = true
 # Dark mode with colors taken from the wallpaper (defaults: follow and the built-in Noctalia palette)
 shell_mode = "dark"
 source = "wallpaper"
+# Tonal Spot keeps the colors calm, Content (the default) follows the wallpaper colors closely
+wallpaper_scheme = "m3-tonal-spot"
 
 [theme.templates]
 enable_builtin_templates = true
-# Writes ~/.config/hypr/noctalia.lua with border colors, hypr/hyprland.lua applies them.
-# A later file replaces this list, so ghostty.toml repeats "hyprland"
-builtin_ids = ["hyprland"]
+# builtin_ids and community_ids are in templates.toml, which install-desktop writes
+# from the selected items
 
 [wallpaper]
 # Animate the first wallpaper in from the plain Hyprland background at login

@@ -21,6 +21,8 @@ set +o errexit # disable exit on non-zero exit code
 
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
+# Written by write_noctalia_templates, not installed from the repo
+export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
 # Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/shell.lua)
 CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
@@ -87,6 +89,38 @@ greetd_set_value() {
 
     # sed succeeds without a match, so check that the value is in place
     $prefix grep -qxF "${key} = ${value}" "$GREETD_CONFIG"
+}
+
+
+write_noctalia_templates() {
+    #
+    # Write templates.toml with the Noctalia color templates to turn on.
+    # A later file replaces a whole list instead of adding to it, so the full
+    # lists have to live in one file. Every run replaces the file.
+    #
+    # Parameters:
+    #   $1 - builtin_ids - space-separated built-in template IDs.
+    #   $2 - community_ids - space-separated community template IDs, may be empty.
+    #
+    # Example:
+    #   write_noctalia_templates 'hyprland ghostty' 'vscode'
+    #
+    local builtin_ids community_ids
+    read -ra builtin_ids <<< "$1"
+    read -ra community_ids <<< "$2"
+
+    # (a b) -> '"a", "b", ', () -> ''
+    local builtin_list='' community_list=''
+    [ ${#builtin_ids[@]} -gt 0 ] && builtin_list=$(printf '"%s", ' "${builtin_ids[@]}")
+    [ ${#community_ids[@]} -gt 0 ] && community_list=$(printf '"%s", ' "${community_ids[@]}")
+
+    printf '%s\n' \
+        '# Noctalia color templates, written by install-desktop from the selected items' \
+        '# Every run of install-desktop replaces this file' \
+        '' \
+        '[theme.templates]' \
+        "builtin_ids = [${builtin_list%, }]" \
+        "community_ids = [${community_list%, }]" > "$NOCTALIA_TEMPLATES"
 }
 
 
@@ -193,19 +227,37 @@ configure_noctalia() {
     # Noctalia GUI go to ~/.local/state/noctalia/settings.toml and win over it.
     # Noctalia downloads the plugins enabled in config.toml when it starts, but a
     # running Noctalia only reloads the config, so enable the plugin over IPC.
+    # Turn on the color templates for Hyprland and the selected apps. Runs after
+    # configure_ghostty, because the Ghostty template fails without its config.
     #
     # Parameters:
-    #   None.
+    #   $1 - choices - selection from action_choose_items.
     #
     # Example:
-    #   configure_noctalia
+    #   configure_noctalia "$choices"
     #
+    local choices="$1"
+
     printf_section "Configuring Noctalia\n"
 
     mkdir -p "$NOCTALIA_DIR"
     assert $? "can't create ${NOCTALIA_DIR}"
 
     action_install_file "${NOCTALIA_DIR}/config.toml" 'https://dimk90.github.io/anarchy/desktop/noctalia/config.toml'
+
+    # hyprland writes border colors to hypr/noctalia.lua, which hyprland.lua applies
+    local builtin=('hyprland')
+    has_choice "$choices" 'ghostty' && builtin+=('ghostty')
+    has_choice "$choices" 'file manager - luciole' && builtin+=('luciole')
+
+    # Noctalia skips it until ~/.vscode exists, so it is safe to turn on before VS Code
+    local community=()
+    has_choice "$choices" 'theme - vscode' && community+=('vscode')
+
+    export -f write_noctalia_templates
+    action_run "Turn on color templates ${STYLE_CLR}${builtin[*]} ${community[*]}" \
+        "write_noctalia_templates '${builtin[*]}' '${community[*]}'" 'done'
+    assert $? "can't write ${NOCTALIA_TEMPLATES}"
 
     if pgrep -x noctalia &> /dev/null; then
         action_run "Enable plugin ${STYLE_CLR}${CHEATSHEET_PLUGIN}" \
@@ -218,8 +270,8 @@ configure_noctalia() {
 
 configure_ghostty() {
     #
-    # Install config.ghostty from the repo, turn on the Noctalia Ghostty template
-    # and enable the Ghostty user service. An existing config is backed up to
+    # Install config.ghostty from the repo and enable the Ghostty user service.
+    # configure_noctalia turns on the Noctalia Ghostty template. An existing config is backed up to
     # .bakN, so local edits survive in the backup.
     #
     # Parameters:
@@ -235,7 +287,6 @@ configure_ghostty() {
 
     # Already has `theme = noctalia`, so the Noctalia template leaves it unchanged
     action_install_file "${GHOSTTY_DIR}/config.ghostty" 'https://dimk90.github.io/anarchy/desktop/ghostty/config.ghostty'
-    action_install_file "${NOCTALIA_DIR}/ghostty.toml" 'https://dimk90.github.io/anarchy/desktop/noctalia/ghostty.toml'
 
     # Starts with graphical-session.target, which Hyprland activates, so the first window opens fast
     action_run 'Enable Ghostty user service' \
@@ -406,11 +457,11 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'GNOME Keyring' 'Greeter - Noctalia')
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode')
     local selected='*'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,File Manager - Luciole,GNOME Keyring,Greeter - Noctalia,Iosevka Fonts'
+        selected='Ghostty,File Manager - Luciole,GNOME Keyring,Greeter - Noctalia,Theme - VSCode,Iosevka Fonts'
     fi
 
     local choices
@@ -424,8 +475,8 @@ main() {
 
     install_packages "$choices"
     configure_hyprland
-    configure_noctalia
     has_choice "$choices" 'ghostty' && configure_ghostty
+    configure_noctalia "$choices"
     has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
     has_choice "$choices" 'greeter - noctalia' && configure_greeter
     has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
@@ -437,6 +488,12 @@ main() {
     fi
 
     printf_info "%b\n" 'press SUPER + F1 to see all keybinds'
+
+    # The template only rewrites the theme file inside the extension
+    if has_choice "$choices" 'theme - vscode'; then
+        printf_info "%b\n" 'in VS Code install the NoctaliaTheme extension (noctalia.noctaliatheme)'
+        printf_info "%b\n" 'and pick NoctaliaTheme in Preferences: Color Theme'
+    fi
 
     if [ ! -f "${HYPR_DIR}/user.lua" ]; then
         printf_info "%b\n" "put machine-specific Hyprland settings (e.g. monitors) in ${HYPR_DIR}/user.lua"
