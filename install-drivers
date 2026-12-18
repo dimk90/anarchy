@@ -16,6 +16,14 @@ source <(echo "$COMMON")
 set +o errexit # disable exit on non-zero exit code
 
 
+## Globals
+
+
+# PipeWire reads ACP profile sets here before /usr/share
+ACP_PROFILE_SETS_DIR='/etc/alsa-card-profile/mixer/profile-sets'
+WIREPLUMBER_CONF_DIR='/etc/wireplumber/wireplumber.conf.d'
+
+
 ## Routines
 
 
@@ -80,7 +88,8 @@ install_power() {
 install_audio() {
     #
     # Install PipeWire-based audio stack with ALSA/PulseAudio/JACK
-    # compatibility layers and required firmware.
+    # compatibility layers and required firmware, plus a profile set
+    # that shows analog and HDMI outputs at once on Intel HDA cards.
     #
     printf_section "Installing audio drivers\n"
 
@@ -92,6 +101,20 @@ install_audio() {
     action_require_package 'sof-firmware'
     action_require_package 'alsa-utils'
     action_require_package 'alsa-firmware'
+
+    action_request_permission 'to install audio profiles'
+
+    # Intel HDA exposes HDMI only in a separate card profile, so audio menus
+    # list no HDMI output. Applies after WirePlumber restarts or on next login.
+    as_root mkdir -p "$ACP_PROFILE_SETS_DIR" "$WIREPLUMBER_CONF_DIR"
+    assert $? "can't create audio config directories"
+
+    action_install_file "${ACP_PROFILE_SETS_DIR}/analog-hdmi.conf" \
+        'https://dimk90.github.io/anarchy/audio/analog-hdmi.conf'    \
+        "$(check_sudo)"
+    action_install_file "${WIREPLUMBER_CONF_DIR}/51-analog-hdmi.conf" \
+        'https://dimk90.github.io/anarchy/audio/51-analog-hdmi.conf'    \
+        "$(check_sudo)"
 }
 
 

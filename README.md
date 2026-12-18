@@ -151,6 +151,9 @@ curl -fsSL https://dimk90.github.io/anarchy/install-drivers | bash
 Vendor-specific GPU packages are installed only on Intel CPUs; AMD/NVIDIA
 hosts get `mesa` plus a warning to install vendor drivers manually.
 
+On Intel HDA cards the Audio category also adds a card profile with analog and
+HDMI outputs at the same time, so an HDMI monitor shows up as an audio output.
+
 ### vconsole ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
 Configure the virtual console. Each item is selectable: locale, keymap,
