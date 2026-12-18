@@ -2,7 +2,8 @@
 --   - binds for tools that are not installed and binds Noctalia takes over are commented out
 --   - Noctalia autostart, binds and rules come from shell.lua, loaded at the end
 --   - border colors come from noctalia.lua, written by the Noctalia Hyprland template
---   - machine-specific settings (e.g. monitors) go to user.lua, loaded last if it exists
+--   - machine-specific settings (e.g. monitors) go to user.lua, loaded near the end if it exists
+--   - settings from the Hyprland Settings panel come from hyprland-settings.lua, loaded last
 --   - the terminal is Ghostty, opened through D-Bus for fast new windows
 
 -- Refer to the wiki for more information.
@@ -409,7 +410,12 @@ if package.searchpath("noctalia", package.path) then
 end
 
 -- Machine-specific settings, written by the user and never installed by install-desktop.
--- Loaded last, so they override anything above.
+-- They override anything above, but not the Hyprland Settings panel below.
 if package.searchpath("user", package.path) then
     require("user")
 end
+
+-- Hyprland Settings panel (Noctalia plugin): displays, input and look. Loaded last, so panel
+-- changes win. Not guarded like user.lua: Hyprland watches the file only if it exists when
+-- required, so install-desktop creates it empty. The plugin finds this line and never adds its own.
+require("hyprland-settings")

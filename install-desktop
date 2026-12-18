@@ -20,6 +20,8 @@ set +o errexit # disable exit on non-zero exit code
 
 
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+# Owned by the Hyprland Settings plugin, hyprland.lua requires it
+HYPR_SETTINGS="${HYPR_DIR}/hyprland-settings.lua"
 NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 # Written by write_noctalia_templates, not installed from the repo
 export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
@@ -27,6 +29,8 @@ export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
 CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
 # Enabled in desktop/noctalia/config.toml, opened from the bar
 WALLHAVEN_PLUGIN='noctalia/wallhaven'
+# Enabled in desktop/noctalia/config.toml, opened from the bar, writes HYPR_SETTINGS
+HYPR_SETTINGS_PLUGIN='michael-retunzew/hyprland-settings'
 # Same as [wallpaper] directory in desktop/noctalia/config.toml
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
@@ -208,6 +212,8 @@ configure_hyprland() {
     # Install hyprland.lua, workspaces.lua and shell.lua from the repo. Existing files are
     # backed up to .bakN, so local edits survive in the backup. user.lua with
     # machine-specific settings is left to the user, hyprland.lua loads it if present.
+    # Create an empty hyprland-settings.lua for the Hyprland Settings plugin if it
+    # is missing. hyprland.lua requires it, and the plugin fills it.
     #
     # Parameters:
     #   None.
@@ -223,6 +229,9 @@ configure_hyprland() {
     action_install_file "${HYPR_DIR}/hyprland.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/hyprland.lua'
     action_install_file "${HYPR_DIR}/workspaces.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/workspaces.lua'
     action_install_file "${HYPR_DIR}/shell.lua" 'https://dimk90.github.io/anarchy/desktop/hypr/shell.lua'
+
+    # Never overwritten: it holds the settings saved in the panel
+    action_run "Create ${STYLE_CLR}${HYPR_SETTINGS}" "[ -f '${HYPR_SETTINGS}' ] || touch '${HYPR_SETTINGS}'" 'done'
 
     return 0
 }
@@ -271,7 +280,7 @@ configure_noctalia() {
 
     if pgrep -x noctalia &> /dev/null; then
         local plugin
-        for plugin in "$CHEATSHEET_PLUGIN" "$WALLHAVEN_PLUGIN"; do
+        for plugin in "$CHEATSHEET_PLUGIN" "$WALLHAVEN_PLUGIN" "$HYPR_SETTINGS_PLUGIN"; do
             action_run "Enable plugin ${STYLE_CLR}${plugin}" \
                 "noctalia msg plugins enable '${plugin}'" 'done'
         done

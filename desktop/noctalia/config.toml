@@ -40,13 +40,17 @@ transition_on_startup = true
 directory = "~/Pictures/Wallpapers"
 
 [bar.default]
-# Default start lane with the Wallhaven button in place of the wallpaper picker one,
-# the center and end lanes keep their defaults
-start = ["launcher", "wallhaven", "workspaces"]
+# Default start lane with the Wallhaven button in place of the wallpaper picker one and
+# the Hyprland Settings button after it, the center and end lanes keep their defaults
+start = ["launcher", "wallhaven", "hyprland-settings", "workspaces"]
 
 [widget.wallhaven]
 # Opens the Wallhaven panel to search wallhaven.cc and apply a wallpaper
 type = "noctalia/wallhaven:wallhaven"
+
+[widget.hyprland-settings]
+# Opens the Hyprland Settings panel for displays (resolution, scale), input and look
+type = "michael-retunzew/hyprland-settings:button"
 
 [widget.workspaces]
 # Show workspace names: each monitor numbers its workspaces 1-10, while IDs on the second
@@ -56,4 +60,5 @@ label_source = "name"
 [plugins]
 # Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/shell.lua)
 # Wallhaven: wallpaper browser, opened from the bar (needs python and imagemagick)
-enabled = ["kenn/keybind-cheatsheet", "noctalia/wallhaven"]
+# Hyprland Settings: writes hypr/hyprland-settings.lua, opened from the bar (needs lua, a hyprland dependency)
+enabled = ["kenn/keybind-cheatsheet", "noctalia/wallhaven", "michael-retunzew/hyprland-settings"]
