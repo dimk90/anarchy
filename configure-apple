@@ -58,8 +58,8 @@ verify_prerequisites() {
 ask_airplay_pin() {
     #
     # Ask for the fixed AirPlay pin until it is valid and store it in
-    # AIRPLAY_PIN. The pin from an existing config is filled in.
-    # Returns 1 when the user cancels.
+    # AIRPLAY_PIN. The input is masked. The pin from an existing config is
+    # filled in. Returns 1 when the user cancels.
     #
     # Parameters:
     #   None.
@@ -76,7 +76,7 @@ ask_airplay_pin() {
     [ -f "$UXPLAY_CONFIG" ] && pin=$(sed -nE 's/^pin ([0-9]{4})$/\1/p' "$UXPLAY_CONFIG")
 
     while true; do
-        pin=$(gum input --char-limit=4                                                 \
+        pin=$(gum input --password --char-limit=4                                      \
                         --no-show-help                                                 \
                         --value="$pin"                                                 \
                         --placeholder='4 digits, asked on the first iPhone connection' \
@@ -90,14 +90,14 @@ ask_airplay_pin() {
     done
 
     AIRPLAY_PIN="$pin"
-    printf_action "AirPlay pin: ${STYLE_CLR}${AIRPLAY_PIN}\n"
+    action_run 'AirPlay pin' '' 'accepted'
 }
 
 
 install_uxplay() {
     #
-    # Install UxPlay from the AUR and start Avahi, which announces it on the
-    # network. The GStreamer plugins come as dependencies of the package.
+    # Install UxPlay from the AUR. The GStreamer plugins come as dependencies
+    # of the package. Avahi is not needed, UxPlay has its own mDNS service.
     # Exits with status 1 on failure.
     #
     # Parameters:
@@ -116,12 +116,6 @@ install_uxplay() {
         "yay -S --needed --noconfirm --useask ${AUR_UXPLAY}" \
         'done'
     assert $? "can't install ${AUR_UXPLAY} - see ${LOG_FILE}; if mirror errors indicate a stale database, run sudo pacman -Syu and rerun"
-
-    # The build can outlast the sudo timestamp
-    action_request_permission 'to enable Avahi'
-    action_run 'Enable avahi-daemon.service' \
-        "$(check_sudo) systemctl enable --now avahi-daemon.service" 'enabled'
-    assert $? "can't enable avahi-daemon.service"
 }
 
 
@@ -307,7 +301,7 @@ main() {
 
     enable_uxplay_service
 
-    printf_info "%b\n" "on the iPhone open Control Center → Screen Mirroring → ${AIRPLAY_NAME} and enter the pin"
+    printf_info "%b" "on the iPhone open Control Center → Screen Mirroring → ${AIRPLAY_NAME} and enter the pin"
     printf_info "%b\n" 'after switching to another network run: systemctl --user restart uxplay'
 
     return 0

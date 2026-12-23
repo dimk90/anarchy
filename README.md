@@ -262,10 +262,10 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-pi | bash
 
 Mirror an iPhone screen over the local network with
 [UxPlay](https://github.com/FDH2/UxPlay), an AirPlay receiver. Installs `uxplay-git`
-from the AUR, enables `avahi-daemon`, writes `~/.config/uxplayrc` with the hostname as the
-AirPlay name, and opens the ports if `ufw` is active. Asks for a fixed 4-digit pin, which
-the iPhone needs on the first connection. Enables the `uxplay` user service, so UxPlay
-starts with the graphical session. Requires `yay` (`install-yay`) and NetworkManager.
+from the AUR, writes `~/.config/uxplayrc` with the hostname as the AirPlay name, and
+opens the ports if `ufw` is active. Asks for a fixed 4-digit pin, which the iPhone needs
+on the first connection. Enables the `uxplay` user service, so UxPlay starts with the
+graphical session. Requires `yay` (`install-yay`) and NetworkManager.
 Must be run as a non-root user:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-apple | bash
