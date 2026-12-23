@@ -1,0 +1,317 @@
+#!/bin/bash
+
+# Treat unset variables as an error and exit immediately
+set -o nounset
+
+
+## Imports
+
+
+set -o errexit # exit on non-zero exit code
+
+COMMON=$(curl -fsSL "https://dimk90.github.io/anarchy/common")
+# shellcheck source=common
+source <(echo "$COMMON")
+
+set +o errexit # disable exit on non-zero exit code
+
+
+## Globals
+
+
+# The git version, because iOS 27 needs UxPlay 1.74 or newer
+AUR_UXPLAY='uxplay-git'
+# UxPlay reads this path as is and ignores XDG_CONFIG_HOME
+UXPLAY_CONFIG="${HOME}/.config/uxplayrc"
+# AirPlay name shown on the iPhone
+AIRPLAY_NAME="${HOSTNAME%%.*}"
+# UxPlay takes this port and the next two, both TCP and UDP
+UXPLAY_PORT='7100'
+UXPLAY_DROPIN_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/uxplay.service.d"
+# Fixed AirPlay pin, set by ask_airplay_pin
+AIRPLAY_PIN=''
+
+
+## Routines
+
+
+verify_prerequisites() {
+    #
+    # Check that yay is available, because UxPlay is only in the AUR.
+    # Exits with status 1 when it is missing.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   verify_prerequisites
+    #
+    printf_section "Verifying prerequisites\n"
+
+    if ! action_run "AUR helper ${STYLE_CLR}yay" 'command -v yay' 'present' 'missing'; then
+        printf_error "yay not found - run install-yay first\n"
+        exit 1
+    fi
+}
+
+
+ask_airplay_pin() {
+    #
+    # Ask for the fixed AirPlay pin until it is valid and store it in
+    # AIRPLAY_PIN. The pin from an existing config is filled in.
+    # Returns 1 when the user cancels.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   ask_airplay_pin || return 0
+    #
+    printf_section "Setting the AirPlay pin\n"
+
+    local title
+    title=$(printf_action 'AirPlay pin')
+
+    local pin=''
+    [ -f "$UXPLAY_CONFIG" ] && pin=$(sed -nE 's/^pin ([0-9]{4})$/\1/p' "$UXPLAY_CONFIG")
+
+    while true; do
+        pin=$(gum input --char-limit=4                                                 \
+                        --no-show-help                                                 \
+                        --value="$pin"                                                 \
+                        --placeholder='4 digits, asked on the first iPhone connection' \
+                        --prompt="${title} $(gum style --foreground "$GUM_WHITE" '>') " \
+                        </dev/tty) || return 1
+
+        # UxPlay accepts 0001-9999
+        [[ $pin =~ ^[0-9]{4}$ && $pin != '0000' ]] && break
+
+        printf_action "%b ${STYLE_DIM}the pin must be 4 digits, 0001-9999${STYLE_CLR}\n" "$(bullet_warning)"
+    done
+
+    AIRPLAY_PIN="$pin"
+    printf_action "AirPlay pin: ${STYLE_CLR}${AIRPLAY_PIN}\n"
+}
+
+
+install_uxplay() {
+    #
+    # Install UxPlay from the AUR and start Avahi, which announces it on the
+    # network. The GStreamer plugins come as dependencies of the package.
+    # Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   install_uxplay
+    #
+    printf_section "Installing UxPlay\n"
+
+    action_require_pacman_ready
+    action_request_permission 'to install AUR packages with yay'
+
+    # --useask lets yay replace the conflicting uxplay package if it is installed
+    action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$AUR_UXPLAY")$(gum style --faint ' (may take a few minutes)')" \
+        "yay -S --needed --noconfirm --useask ${AUR_UXPLAY}" \
+        'done'
+    assert $? "can't install ${AUR_UXPLAY} - see ${LOG_FILE}; if mirror errors indicate a stale database, run sudo pacman -Syu and rerun"
+
+    # The build can outlast the sudo timestamp
+    action_request_permission 'to enable Avahi'
+    action_run 'Enable avahi-daemon.service' \
+        "$(check_sudo) systemctl enable --now avahi-daemon.service" 'enabled'
+    assert $? "can't enable avahi-daemon.service"
+}
+
+
+write_uxplay_config() {
+    #
+    # Write the UxPlay config with the pin from AIRPLAY_PIN. Only the user can
+    # read it. An existing config with other content is backed up first.
+    # Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   write_uxplay_config
+    #
+    local tmpfile
+    tmpfile="$(mktemp)"
+    assert $? "can't create temporary file"
+
+    # shellcheck disable=SC2064  # expand now, tmpfile is local
+    trap "rm -f '$tmpfile'" EXIT
+
+    # One option per line, without the leading dash:
+    #   n, nh   AirPlay name without the "@hostname" suffix
+    #   vs      Wayland video output
+    #   p       fixed ports instead of random ones
+    #   h265    accept HEVC video, which iOS 27 may send
+    #   pin     fixed pin for the first connection of a device
+    #   reg     check returning devices against ~/.uxplay.register
+    printf '%s\n'            \
+        "n ${AIRPLAY_NAME}"  \
+        'nh'                 \
+        'vs waylandsink'     \
+        "p ${UXPLAY_PORT}"   \
+        'h265'               \
+        "pin ${AIRPLAY_PIN}" \
+        'reg' > "$tmpfile"
+    assert $? "can't write ${tmpfile}"
+
+    local title
+    title="Write ${STYLE_CLR}$(pretty_path "$UXPLAY_CONFIG")"
+
+    if is_file_up_to_date "$tmpfile" "$UXPLAY_CONFIG" '0600'; then
+        action_run "$title" '' 'up to date'
+        return 0
+    fi
+
+    local backup_name
+    backup_name=$(backup_file "$UXPLAY_CONFIG")
+    assert $? "can't back up ${UXPLAY_CONFIG}"
+    [ -n "$backup_name" ] && action_run "Backup uxplayrc -> ${backup_name##*/}" '' 'done'
+
+    action_run "$title" "install -D -m 0600 '$tmpfile' '$UXPLAY_CONFIG'" 'done'
+    assert $? "can't write ${UXPLAY_CONFIG}"
+}
+
+
+allow_uxplay_ports() {
+    #
+    # Open the mDNS and UxPlay ports when ufw is active. Never installs or
+    # enables ufw. ufw skips rules that exist already, so re-runs are safe.
+    # Exits with status 1 when a rule can't be added.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   allow_uxplay_ports
+    #
+    if ! is_command_available 'ufw'; then
+        action_run 'Open firewall ports' '' 'skipped, no ufw'
+        return 0
+    fi
+
+    action_request_permission 'to configure ufw'
+
+    # ufw translates its output, so pin the locale
+    local ufw_status
+    ufw_status=$(as_root env LC_ALL=C ufw status 2>> "$LOG_FILE")
+    assert $? "can't read the ufw status"
+
+    if [[ $ufw_status != 'Status: active'* ]]; then
+        action_run 'Open firewall ports' '' 'skipped, ufw is not active'
+        return 0
+    fi
+
+    local port_range="${UXPLAY_PORT}:$((UXPLAY_PORT + 2))"
+    local rule
+    for rule in '5353/udp' "${port_range}/tcp" "${port_range}/udp"; do
+        action_run "Allow ${STYLE_CLR}${rule}${STYLE_DIM} in ufw" \
+            "$(check_sudo) ufw allow ${rule}" 'done'
+        assert $? "can't add the ufw rule ${rule}"
+    done
+}
+
+
+# shellcheck disable=SC2329
+restart_uxplay_service() {
+    #
+    # Restart the UxPlay user service and check that it keeps running. UxPlay
+    # exits right after the start when the ports are taken or video fails,
+    # which systemctl restart doesn't report.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   restart_uxplay_service || return 1
+    #
+    systemctl --user restart uxplay.service || return 1
+    sleep 2
+    systemctl --user is-active uxplay.service
+}
+
+
+enable_uxplay_service() {
+    #
+    # Start UxPlay with every graphical session, and right now when one is
+    # running. Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   enable_uxplay_service
+    #
+    printf_section "Enabling the UxPlay Service\n"
+
+    mkdir -p "$UXPLAY_DROPIN_DIR"
+    assert $? "can't create ${UXPLAY_DROPIN_DIR}"
+
+    action_install_file "${UXPLAY_DROPIN_DIR}/session.conf" \
+                        'https://dimk90.github.io/anarchy/apple/uxplay-session.conf'
+
+    action_run 'Reload systemd user units' 'systemctl --user daemon-reload' 'done'
+    assert $? 'systemd user daemon-reload failed'
+
+    # reenable also removes a default.target link from an earlier manual enable
+    action_run 'Enable uxplay.service' 'systemctl --user reenable uxplay.service' 'enabled'
+    assert $? "can't enable uxplay.service"
+
+    # UxPlay needs a Wayland display, so on a TTY it waits for the next login
+    if ! systemctl --user is-active --quiet graphical-session.target; then
+        action_run 'Start uxplay.service' '' 'skipped, no graphical session'
+        return 0
+    fi
+
+    # Restart, so a re-run applies the new config
+    export -f restart_uxplay_service
+    action_run 'Start uxplay.service' 'restart_uxplay_service' 'running'
+    assert $? 'uxplay.service is not running - stop uxplay in other terminals and rerun, or see journalctl --user -u uxplay'
+}
+
+
+main() {
+
+    ## Refuse to run as root
+    # yay / makepkg cannot build as root, and the config goes to the user's ~/.config
+    if [ "$EUID" -eq 0 ]; then
+        printf_error "%b\n" 'this script must be run as a non-root user (AUR tools cannot build as root)'
+        exit 1
+    fi
+
+    ## Init
+
+    action_start_tui
+
+    ## Pre-flight
+
+    verify_prerequisites
+
+    ## Ask user for the pin
+
+    ask_airplay_pin || return 0
+
+    ## Set up UxPlay
+
+    install_uxplay
+
+    printf_section "Configuring UxPlay\n"
+    write_uxplay_config
+    allow_uxplay_ports
+
+    enable_uxplay_service
+
+    printf_info "%b\n" "on the iPhone open Control Center → Screen Mirroring → ${AIRPLAY_NAME} and enter the pin"
+    printf_info "%b\n" 'after switching to another network run: systemctl --user restart uxplay'
+
+    return 0
+}
+
+
+main "$@"

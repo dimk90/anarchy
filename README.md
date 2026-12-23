@@ -258,6 +258,23 @@ keybindings, extension settings, skills, global `AGENTS.md`, and CLI completions
 curl -fsSL https://dimk90.github.io/anarchy/configure-pi | bash
 ```
 
+### apple ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Mirror an iPhone screen over the local network with
+[UxPlay](https://github.com/FDH2/UxPlay), an AirPlay receiver. Installs `uxplay-git`
+from the AUR, enables `avahi-daemon`, writes `~/.config/uxplayrc` with the hostname as the
+AirPlay name, and opens the ports if `ufw` is active. Asks for a fixed 4-digit pin, which
+the iPhone needs on the first connection. Enables the `uxplay` user service, so UxPlay
+starts with the graphical session. Requires `yay` (`install-yay`) and NetworkManager.
+Must be run as a non-root user:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/configure-apple | bash
+```
+
+Then pick the hostname in Control Center → Screen Mirroring. UxPlay reads the IP address
+only at start, so restart it after switching to another network:
+`systemctl --user restart uxplay`.
+
 
 ## Tools
 

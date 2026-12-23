@@ -57,6 +57,7 @@ Selection Menus section.
 - `common`: Shared shell library (a file, not a directory)
 - `.agents/`: Skills for agents working *on this repo* (e.g. `anarchy-script`)
 - `agents/`: Personal AI agent config and skills, installed *onto the target system*
+- `apple/`: systemd user drop-in that starts UxPlay with the graphical session (`uxplay-session.conf`)
 - `audio/`: ALSA card profile set and WirePlumber rule that show analog and HDMI outputs at once on Intel HDA
 - `boot/`: Limine bootloader config, kernel cmdline, pacman hooks
 - `cli/`: Config files for bat, eza, fzf helpers, git theming
