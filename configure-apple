@@ -37,7 +37,7 @@ AIRPLAY_PIN=''
 
 verify_prerequisites() {
     #
-    # Check that yay is available, because UxPlay is only in the AUR.
+    # Check that an AUR helper is available, because UxPlay is only in the AUR.
     # Exits with status 1 when it is missing.
     #
     # Parameters:
@@ -48,10 +48,7 @@ verify_prerequisites() {
     #
     printf_section "Verifying prerequisites\n"
 
-    if ! action_run "AUR helper ${STYLE_CLR}yay" 'command -v yay' 'present' 'missing'; then
-        printf_error "yay not found - run install-aur first\n"
-        exit 1
-    fi
+    action_require_aur_helper
 }
 
 
@@ -117,14 +114,8 @@ install_uxplay() {
     #
     printf_section "Installing UxPlay\n"
 
-    action_require_pacman_ready
-    action_request_permission 'to install AUR packages with yay'
-
-    # --useask lets yay replace the conflicting uxplay package if it is installed
-    action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$AUR_UXPLAY")$(gum style --faint ' (may take a few minutes)')" \
-        "yay -S --needed --noconfirm --useask ${AUR_UXPLAY}" \
-        'done'
-    assert $? "can't install ${AUR_UXPLAY} - see ${LOG_FILE}; if mirror errors indicate a stale database, run sudo pacman -Syu and rerun"
+    # --useask lets the AUR helper replace the conflicting uxplay package if it is installed
+    action_install_aur_package "$AUR_UXPLAY" --useask
 }
 
 
@@ -282,7 +273,7 @@ enable_uxplay_service() {
 main() {
 
     ## Refuse to run as root
-    # yay / makepkg cannot build as root, and the config goes to the user's ~/.config
+    # AUR helpers / makepkg cannot build as root, and the config goes to the user's ~/.config
     if [ "$EUID" -eq 0 ]; then
         printf_error "%b\n" 'this script must be run as a non-root user (AUR tools cannot build as root)'
         exit 1

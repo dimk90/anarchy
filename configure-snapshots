@@ -292,7 +292,7 @@ install_required_packages() {
     # Limine deployment, not between it and its config.
     # snap-pac is the deliberate exception - it
     # turns every transaction into a snapshot pair, so it stays last
-    # (install_snap_pac). The AUR companion needs yay and builds as the user -
+    # (install_snap_pac). The AUR companion needs an AUR helper and builds as the user -
     # install_sync_tool keeps it.
     #
     local packages=('snapper')
@@ -367,14 +367,8 @@ verify_root_prerequisites() {
     # empty: failure renders a red status, the trailing exit gives the
     # diagnostic. Sets ESP_DISK / ESP_IDX for the NVRAM entry.
     #
-    # 1. yay present (AUR tools build only as a normal user)
-    if ! action_run "AUR helper ${STYLE_CLR}yay"  \
-                    'command -v yay'              \
-                    'present'                     \
-                    'missing'; then
-        printf_error "yay not found - run install-aur first\n"
-        exit 1
-    fi
+    # 1. AUR helper present (AUR tools build only as a normal user)
+    action_require_aur_helper
 
     # 2. UEFI boot mode (efibootmgr needs it)
     if ! action_run 'UEFI boot mode'        \
@@ -475,16 +469,9 @@ verify_home_prerequisites() {
 
 install_sync_tool() {
     #
-    # Build + install the AUR snapshot-sync companion with yay (runs as the
-    # normal user; yay shells out to sudo pacman internally, so cache the
-    # password first). Step of the "Installing Limine" section.
+    # Build + install the AUR snapshot-sync companion. Step of the "Installing Limine" section.
     #
-    action_require_pacman_ready
-    action_request_permission 'to install AUR packages with yay'
-    action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$AUR_SYNC_TOOL")$(gum style --faint ' (may take a few minutes)')"  \
-        "yay -S --needed --noconfirm ${AUR_SYNC_TOOL}"                                                                                                \
-        'done'
-    assert $? "can't install ${AUR_SYNC_TOOL}"
+    action_install_aur_package "$AUR_SYNC_TOOL"
 }
 
 
@@ -1132,7 +1119,7 @@ enable_timeline_timer() {
 main() {
 
     ## Refuse to run as root
-    # yay / makepkg cannot build as root; privileged steps use as_root instead.
+    # AUR helpers / makepkg cannot build as root; privileged steps use as_root instead.
     if [ "$EUID" -eq 0 ]; then
         printf_error "%b\n" 'this script must be run as a non-root user (AUR tools cannot build as root)'
         exit 1

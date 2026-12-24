@@ -263,7 +263,7 @@ add_tpm_to_crypttab() {
 verify_prerequisites() {
     #
     # Pre-flight checks shared by every stage: UEFI, the ESP, the UKI and
-    # Limine from configure-boot / configure-snapshots, and yay for the AUR
+    # Limine from configure-boot / configure-snapshots, and an AUR helper for the AUR
     # build. Each check is an action_run, so the section is never empty.
     #
     printf_section "Verifying Prerequisites\n"
@@ -303,10 +303,7 @@ verify_prerequisites() {
         exit 1
     fi
 
-    if ! action_run "AUR helper ${STYLE_CLR}yay" 'command -v yay' 'present' 'missing'; then
-        printf_error "yay not found - run install-aur first\n"
-        exit 1
-    fi
+    action_require_aur_helper
 }
 
 
@@ -458,15 +455,10 @@ set_up_limine() {
 
 install_entry_tool() {
     #
-    # Build and install limine-entry-tool with yay (runs as the normal user,
-    # yay calls sudo pacman itself). Step of the Limine section.
+    # Build and install limine-entry-tool from the AUR. Step of the Limine
+    # section.
     #
-    action_require_pacman_ready
-    action_request_permission 'to install AUR packages with yay'
-    action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$AUR_ENTRY_TOOL")$(gum style --faint ' (may take a few minutes)')"  \
-        "yay -S --needed --noconfirm ${AUR_ENTRY_TOOL}"                                                                                                 \
-        'done'
-    assert $? "can't install ${AUR_ENTRY_TOOL}"
+    action_install_aur_package "$AUR_ENTRY_TOOL"
 }
 
 
@@ -788,7 +780,7 @@ run_tpm_stage() {
 main() {
 
     ## Refuse to run as root
-    # yay / makepkg cannot build as root; privileged steps use as_root instead.
+    # AUR helpers / makepkg cannot build as root; privileged steps use as_root instead.
     if [ "$EUID" -eq 0 ]; then
         printf_error "%b\n" 'this script must be run as a non-root user (AUR tools cannot build as root)'
         exit 1
