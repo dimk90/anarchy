@@ -2,6 +2,14 @@
 
 Versions track `COMMON_VERSION` in `common`; every entry ships as soon as it lands on `main`.
 
+## `[v2.23]` - 25.12.2026
+
+### New
+* Add `get_aur_helper` to find the installed AUR helper, `yay` or `paru`.
+* Add `action_require_aur_helper` to check that an AUR helper is installed.
+* Add `action_install_aur_package` to install an AUR package with the available helper.
+
+
 ## `[v2.22]` - 05.12.2026
 
 ### New

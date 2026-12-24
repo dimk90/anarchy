@@ -135,7 +135,7 @@ Sections are *concerns*, not individual steps. A `printf_section` that fronts a 
 
 When a lone action is tightly related to an adjacent section, **fold it in** instead of giving it its own header. A step function can skip its own `printf_section` and just emit its `action_*` lines — they render under the preceding section's header. `ensure_holder` in `configure-snapshots` is the live precedent: no header of its own, its actions appear under `Configuring Snapper for …`.
 
-Folding drops the *header*, not the step's guards. **Keep each folded step's own `action_request_permission`** — it's a silent no-op while sudo is cached, but it re-asserts privilege right before that step's work, which matters when a slow earlier action in the same section (e.g. an AUR build via `yay`) can outlast the sudo timestamp and would otherwise drop a raw password prompt into the TUI. See [Privileged commands](#privileged-commands).
+Folding drops the *header*, not the step's guards. **Keep each folded step's own `action_request_permission`** — it's a silent no-op while sudo is cached, but it re-asserts privilege right before that step's work, which matters when a slow earlier action in the same section (e.g. an AUR build) can outlast the sudo timestamp and would otherwise drop a raw password prompt into the TUI. See [Privileged commands](#privileged-commands).
 
 ### Color Style
 
@@ -161,7 +161,7 @@ Color doesn't clear inherited intensity. A yellow highlight inside faint text mu
 
 ```bash
 action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$package")$(gum style --faint ' from AUR')" \
-    "yay -S --needed --noconfirm '$package'" 'done'
+    "makepkg -si --noconfirm -D '$package_dir'" 'done'
 ```
 
 Success and failure statuses are bold and must not inherit faint. Clear inherited faint first when no styled separator has already reset it:
@@ -236,6 +236,8 @@ Live example: [configure-swap:verify_prerequisites](../../../configure-swap) che
 | Intent | Helper |
 |---|---|
 | Install/ensure a package | `action_require_package 'pkg'` (or `... '' 'apt-name'`) |
+| Check for an AUR helper, `yay` or `paru` | `action_require_aur_helper` |
+| Install an AUR package | `action_install_aur_package 'pkg' [flags]` |
 | Drop a file from the GitHub Pages URL onto disk (with backup) | `action_install_file dest url [prefix]` |
 | Run any side-effecting command with spinner | `action_run 'Title' 'cmd' 'done'` |
 | Ask for sudo before a privileged action | `action_request_permission 'to do X'` |

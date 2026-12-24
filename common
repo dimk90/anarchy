@@ -1,6 +1,6 @@
 #!/bin/bash
 
-export COMMON_VERSION='2.22'
+export COMMON_VERSION='2.23'
 
 
 ## Colors
@@ -567,6 +567,29 @@ is_package_installed() {
                     | grep -q 'install ok installed' ;;
         *)      return 1 ;;
     esac
+}
+
+
+get_aur_helper() {
+    #
+    # Print the installed AUR helper: 'yay' or 'paru'. yay is preferred when
+    # both are installed. Returns 1 and prints nothing when there is none.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   helper=$(get_aur_helper) || printf_error "no AUR helper found\n"
+    #
+    local helper
+    for helper in 'yay' 'paru'; do
+        if is_command_available "$helper"; then
+            echo "$helper"
+            return 0
+        fi
+    done
+
+    return 1
 }
 
 
@@ -1200,7 +1223,7 @@ action_require_pacman_ready() {
     #
     # Example:
     #   action_require_pacman_ready
-    #   action_run 'Install AUR companion' 'yay -S --needed companion' 'done'
+    #   action_run 'Build package' 'makepkg -s --noconfirm' 'done'
     #
     [ "$(get_package_manager)" = 'pacman' ] || return 0
 
@@ -1361,6 +1384,59 @@ action_require_packages() {
     for package in "$@"; do
         action_require_package "$package"
     done
+}
+
+
+action_require_aur_helper() {
+    #
+    # Check that an AUR helper (yay or paru) is installed and show which one.
+    # Exits with 1 if there is none. Call it before the first change, so a
+    # missing helper never leaves a half-applied run.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   action_require_aur_helper
+    #
+    local helper
+    helper=$(get_aur_helper)
+
+    if ! action_run "AUR helper${helper:+ ${STYLE_CLR}${helper}}" "[ -n '$helper' ]" 'present' 'missing'; then
+        printf_error "no AUR helper found - run install-aur first\n"
+        exit 1
+    fi
+}
+
+
+action_install_aur_package() {
+    #
+    # Install an AUR package with the available AUR helper (yay or paru).
+    # Exits with 1 on failure. Must run as a non-root user, the helper calls
+    # sudo pacman itself.
+    #
+    # Parameters:
+    #   $1 - package - AUR package name.
+    #   $@ - flags - (optional) - extra helper flags, supported by both yay and paru.
+    #
+    # Example:
+    #   action_install_aur_package 'limine-snapper-sync'
+    #   action_install_aur_package 'uxplay-git' --useask
+    #
+    local package="$1"
+    shift
+
+    local helper
+    helper=$(get_aur_helper)
+    assert $? 'no AUR helper found - run install-aur first'
+
+    action_require_pacman_ready
+    action_request_permission "to install AUR packages with ${helper}"
+
+    action_run "Install ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$package")$(gum style --faint ' (may take a few minutes)')" \
+        "${helper} -S --needed --noconfirm $* ${package}" \
+        'done'
+    assert $? "can't install ${package} - see ${LOG_FILE}; if mirror errors indicate a stale database, run sudo pacman -Syu and rerun"
 }
 
 
@@ -1773,6 +1849,7 @@ export -f have_privilege
 # Package Management
 export -f get_package_manager
 export -f is_package_installed
+export -f get_aur_helper
 export -f install_gum_deb
 export -f request_gum
 
@@ -1793,6 +1870,8 @@ export -f action_start_tui
 export -f action_require_pacman_ready
 export -f action_require_package
 export -f action_require_packages
+export -f action_require_aur_helper
+export -f action_install_aur_package
 export -f action_install_file
 export -f action_run
 export -f action_request_permission

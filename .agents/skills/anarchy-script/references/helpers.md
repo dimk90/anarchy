@@ -78,6 +78,7 @@ All printers emit a leading bullet + faint title. Mirror this structure — don'
 |---|---|
 | `get_package_manager` | Echoes `pacman` / `apt` / `unknown`. |
 | `is_package_installed pkg [pkg_apt]` | 0 if installed under whichever PM is detected. |
+| `get_aur_helper` | Echoes the installed AUR helper, `yay` (preferred) or `paru`. Returns 1 when there is none. |
 | `request_gum` | If gum missing, prompt "Let's get some?" and install it: `action_require_pacman_ready` then `pacman -S --needed gum` on Arch, `install_gum_deb` on Debian/Ubuntu. Returns the installer's exit code; preflight failures exit. Called by `action_start_tui`. |
 | `install_gum_deb` | Debian/Ubuntu only: fetches the latest `gum_*.deb` from GitHub releases and `dpkg --install`s it (gum isn't in the apt archives). Called by `request_gum`. |
 
@@ -151,7 +152,7 @@ action_require_pacman_ready
 - Reads repository databases with `pacman -Slq`, then previews upgrades/replacements with `pacman -Sup --print-format '%n'`. No refresh, download, or upgrade.
 - Exits on command failures or any diagnostic on stderr, even with status 0: pacman can otherwise silently accept missing/corrupt databases in print mode. Reports the diagnostic, not an "up-to-date" status.
 - Pending targets abort with an external `sudo pacman -Syu` instruction and a reminder to read Arch News first.
-- Called before missing Gum/repo-package installs. Call it explicitly before direct `yay`, `makepkg -s`, or `pacman -U` operations; checks are not cached, including across long builds.
+- Called before missing Gum/repo-package installs. Call it explicitly before direct `makepkg -s` or `pacman -U` operations; checks are not cached, including across long builds.
 - Checks existing databases, not mirror freshness. Does not certify custom/AUR compatibility or lock out concurrent package-manager changes.
 
 ### `action_require_package`
@@ -165,6 +166,25 @@ action_require_package package [title_prefix] [package_apt]
 - Installs with `pacman -S --needed` — never `-Sy pkg`, which is an unsupported partial upgrade. Install failures point to `LOG_FILE`; Arch's upgrade hint is conditional on mirror errors indicating stale databases. Apt failures do not prescribe a system upgrade.
 - On failure, exits via `assert` (don't wrap with your own `assert $?`).
 - For `fd` ↔ `fd-find` style cross-distro names: `action_require_package 'fd' '' 'fd-find'`.
+
+### `action_require_aur_helper`
+
+```
+action_require_aur_helper
+```
+
+- Pre-flight check that `yay` or `paru` is installed. Exits with a "run install-aur first" error if not.
+- Call it in the prerequisites section, before the first change.
+
+### `action_install_aur_package`
+
+```
+action_install_aur_package package [flags...]
+```
+
+- Installs with the helper from `get_aur_helper`. Runs [`action_require_pacman_ready`](#action_require_pacman_ready) and `action_request_permission` itself.
+- Extra flags go to the helper, so use only flags that both `yay` and `paru` support, e.g. `--useask`.
+- On failure, exits via `assert` (don't wrap with your own `assert $?`). Only for scripts that refuse to run as root.
 
 ### `action_install_file`
 
