@@ -31,6 +31,7 @@ hl.monitor({
 local terminal    = "ghostty +new-window"
 local fileManager = "luciole"
 local menu        = "hyprlauncher"
+local browser     = 'gtk-launch "$(xdg-settings get default-web-browser)"' -- The default browser
 
 
 -------------------
@@ -273,17 +274,19 @@ local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 -- "-- N. Name" headings and descriptions group and label binds in the keybind cheatsheet (SUPER + F1)
 
 -- 1. Applications
-hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal),    { description = "Open terminal" })
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "Open file manager" })
+hl.bind(mainMod .. " + T",      hl.dsp.exec_cmd(terminal),    { description = "Open terminal" })
+hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal),    { description = "Open terminal" })
+hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager), { description = "Open file manager" })
+hl.bind(mainMod .. " + B",      hl.dsp.exec_cmd(browser),     { description = "Open browser" })
 -- Disabled: hyprlauncher is not installed, the Noctalia launcher is on SUPER + Space (shell.lua)
 -- hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 
 -- 2. Windows
-local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close(), { description = "Close window" })
+local closeWindowBind = hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Close window" })
 -- closeWindowBind:set_enabled(false)
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating" })
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(),                     { description = "Toggle pseudotile" })
-hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"),               { description = "Toggle split direction" })    -- dwindle only
+hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Toggle fullscreen" })
+hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(),                                              { description = "Toggle pseudotile" })
+hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"),                                        { description = "Toggle split direction" })    -- dwindle only
 
 -- Move focus with mainMod + arrow keys
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }),  { description = "Focus left" })
@@ -316,9 +319,11 @@ hl.bind(mainMod .. " + SHIFT + N", workspaces.move_empty(),  { description = "Mo
 -- hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
 -- hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
 
--- Scroll through existing workspaces on the current monitor with mainMod + scroll, without wrapping around
+-- Scroll through existing workspaces on the current monitor with mainMod + scroll or Page Up/Down, without wrapping around
 hl.bind(mainMod .. " + mouse_down", workspaces.scroll(1),  { description = "Next workspace" })
 hl.bind(mainMod .. " + mouse_up",   workspaces.scroll(-1), { description = "Previous workspace" })
+hl.bind(mainMod .. " + Page_Down",  workspaces.scroll(1),  { description = "Next workspace" })
+hl.bind(mainMod .. " + Page_Up",    workspaces.scroll(-1), { description = "Previous workspace" })
 
 -- Wait between scroll binds. Wheel steps during the wait go to the window under the cursor
 hl.config({
