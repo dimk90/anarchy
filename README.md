@@ -96,7 +96,7 @@ snapshot entries (and optionally flatten their submenus), enables
 `limine-snapper-sync.service` (turns each new snapshot into a Limine boot
 entry) and, for `home`, `snapper-timeline.timer`. Requires the
 `configure-disk` layout (open `cryptroot`, btrfs `subvol=@`), the UKI and
-`/etc/kernel/cmdline` from `configure-boot`, and `yay` (`install-yay`). The
+`/etc/kernel/cmdline` from `configure-boot`, and `yay` (`install-aur`). The
 Limine theme (monochrome HiDPI menu with a selectable bitmap font) is optional.
 
 Only `root` snapshots boot through Limine, so deselecting that target skips
@@ -121,7 +121,7 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-tpm | bash
    and enrolls a TPM2 key bound to PCR 7 and signed PCR 11.
 
 Requires UEFI, a TPM2, the UKI from `configure-boot`, Limine from `configure-snapshots`, and
-`yay` (`install-yay`). Must be run as a non-root user.
+`yay` (`install-aur`). Must be run as a non-root user.
 
 ### user ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
@@ -182,11 +182,13 @@ for automatic mirror ranking, and refresh the mirrorlist:
 curl -fsSL https://dimk90.github.io/anarchy/configure-pacman | bash
 ```
 
-### yay ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+### aur ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
-Install and configure `yay`:
+Install AUR helpers and switch them to [VAUR](https://vaur.butterfly.so/), a verified subset
+of the AUR. Each item is selectable: `yay` and VAUR are pre-selected, `paru` is not.
+Must be run as a non-root user:
 ```bash
-curl -fsSL https://dimk90.github.io/anarchy/install-yay | bash
+curl -fsSL https://dimk90.github.io/anarchy/install-aur | bash
 ```
 
 ### alias ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white) ![Ubuntu 24.04 LTS](https://img.shields.io/badge/Ubuntu_24.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)
@@ -265,7 +267,7 @@ Mirror an iPhone screen over the local network with
 from the AUR, writes `~/.config/uxplayrc` with the hostname as the AirPlay name, and
 opens the ports if `ufw` is active. Asks for a fixed 4-digit pin, which the iPhone needs
 on the first connection. Enables the `uxplay` user service, so UxPlay starts with the
-graphical session. Requires `yay` (`install-yay`) and NetworkManager.
+graphical session. Requires `yay` (`install-aur`) and NetworkManager.
 Must be run as a non-root user:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-apple | bash

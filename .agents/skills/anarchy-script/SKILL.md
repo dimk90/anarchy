@@ -271,7 +271,7 @@ Both elevate to root when EUID≠0, but they're suited to different contexts. Th
 
 Mixing them in the wrong direction works by accident (`$(check_sudo) cmd` happens to expand to a valid prefix), but it's inconsistent — prefer `as_root` whenever you're calling a command directly.
 
-`install-yay` is the deliberate exception: it refuses to run as root (makepkg can't build as root), so it uses raw `sudo` directly without the as_root/check_sudo dance. Don't "normalize" it.
+`install-aur` is the deliberate exception: it refuses to run as root (makepkg can't build as root), so it uses raw `sudo` directly without the as_root/check_sudo dance. Don't "normalize" it.
 
 #### Secrets must not enter the spinner
 

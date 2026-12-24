@@ -51,9 +51,9 @@ Row numbers are unique across both tables and stable for reference.
 | 21  | `[x]` | `require_tools` skeleton (section header + N × `action_require_package`); `configure-disk`, `configure-swap`, `wipe-disk`            | `action_require_packages` | 3    | 27       |
 | 22  | `[ ]` | `action_run "Create X" "as_root mkdir -p …" 'done'`; 12 sites                                                                        | `action_mkdir`            | 3    | 36       |
 | 23  | `[ ]` | `https://dimk90.github.io/anarchy` hardcoded at download sites in 8 scripts                                                          | `ANARCHY_URL` const       | 3    | 24 sites |
-| 24  | `[ ]` | `mktemp -d` + `trap "rm -rf …" EXIT`; `install-yay:56`, `install-modern-cli:60`, `configure-snapshots:672`                           | `make_temp_dir`           | 3    | 9        |
+| 24  | `[ ]` | `mktemp -d` + `trap "rm -rf …" EXIT`; `install-aur:236`, `install-modern-cli:60`, `configure-snapshots:672`                           | `make_temp_dir`           | 3    | 9        |
 | 25  | `[ ]` | `id -u "$1"` presence check; `create-user:36`                                                                                        | `user_exists`             | 3    | 6        |
-| 26  | `[ ]` | `[ "$EUID" -eq 0 ]` guard; `install-yay:25`                                                                                          | `require_non_root`        | 3    | 5        |
+| 26  | `[ ]` | `[ "$EUID" -eq 0 ]` guard; `install-aur:206`                                                                                          | `require_non_root`        | 3    | 5        |
 |     |       | **Total**                                                                                                                            |                           |      | **607**  |
 
 ## Summary

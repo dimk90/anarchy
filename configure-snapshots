@@ -372,7 +372,7 @@ verify_root_prerequisites() {
                     'command -v yay'              \
                     'present'                     \
                     'missing'; then
-        printf_error "yay not found - run install-yay first\n"
+        printf_error "yay not found - run install-aur first\n"
         exit 1
     fi
 

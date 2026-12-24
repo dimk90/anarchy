@@ -1,0 +1,249 @@
+#!/bin/bash
+
+# Treat unset variables as an error and exit immediately
+set -o nounset
+
+
+## Imports
+
+
+set -o errexit # exit on non-zero exit code
+
+COMMON=$(curl -fsSL "https://dimk90.github.io/anarchy/common")
+# shellcheck source=common
+source <(echo "$COMMON")
+
+set +o errexit # disable exit on non-zero exit code
+
+
+## Globals
+
+
+VAUR_URL='https://vaur.butterfly.so'
+
+
+## Routines
+
+
+build_aur_package() {
+    #
+    # Clone, build and install an AUR package without an AUR helper.
+    # Exits on failure.
+    #
+    # Parameters:
+    #   $1 - package - AUR package name.
+    #
+    # Example:
+    #   build_aur_package 'yay'
+    #
+    local package="$1"
+    local package_dir="${BUILD_DIR}/${package}"
+
+    action_run "Cloning ${package}'s PKGBUILD" \
+        "git clone https://aur.archlinux.org/${package}.git $package_dir" \
+        'done'
+    assert $? "failed to clone ${package}'s PKGBUILD"
+
+    # makepkg -s may install dependencies even when the build tools exist
+    action_require_pacman_ready
+    action_run "Building ${package}" \
+        "makepkg -s --noconfirm -D $package_dir" \
+        'done'
+    assert $? "failed to build ${package}"
+
+    # Recheck after the build, another process may have refreshed databases
+    action_require_pacman_ready
+    action_request_permission "for installing ${package}"
+    action_run "Installing ${package}" \
+        "sudo pacman -U --noconfirm $package_dir/${package}-*.pkg.tar.zst" \
+        'done'
+    assert $? "failed to install ${package}"
+}
+
+
+install_yay() {
+    #
+    # Install yay if missing and set its color alias. Exits on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   install_yay
+    #
+    if ! is_command_available yay; then
+        # build deps: git for cloning, base-devel for makepkg
+        action_require_package 'git'
+        action_require_package 'base-devel'
+        action_require_package 'go'
+
+        build_aur_package 'yay'
+    else
+        printf_action 'yay is installed already\n'
+    fi
+
+    # Enable color in the pipe also: e.g. yay -Ss ... | less -R
+    action_run 'Enabling color in the pipe' \
+        "alias_set_permanent 'yay' 'yay --color=always'" \
+        'done'
+}
+
+
+install_paru() {
+    #
+    # Install paru if missing. Exits on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   install_paru
+    #
+    if is_command_available paru; then
+        printf_action 'paru is installed already\n'
+        return 0
+    fi
+
+    # build deps: git for cloning, base-devel for makepkg
+    action_require_package 'git'
+    action_require_package 'base-devel'
+    # rustup also provides cargo and conflicts with the rust package
+    pacman -T cargo &>> "$LOG_FILE" || action_require_package 'rust'
+
+    build_aur_package 'paru'
+}
+
+
+configure_vaur() {
+    #
+    # Switch every installed AUR helper to VAUR. Exits on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_vaur
+    #
+    if ! is_command_available yay && ! is_command_available paru; then
+        printf_action "%b ${STYLE_DIM}VAUR needs yay or paru, skipped${STYLE_CLR}\n" \
+            "$(bullet_warning)"
+        return 0
+    fi
+
+    is_command_available yay && configure_vaur_yay
+    is_command_available paru && configure_vaur_paru
+
+    return 0
+}
+
+
+configure_vaur_yay() {
+    #
+    # Save VAUR as the AUR source of yay and clear its AUR cache, because
+    # cached clones have a different git history. Exits on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_vaur_yay
+    #
+    if yay -Pg 2>> "$LOG_FILE" | grep -qF "\"aururl\": \"${VAUR_URL}\""; then
+        printf_action 'yay uses VAUR already\n'
+        return 0
+    fi
+
+    action_run 'Switching yay to VAUR' \
+        "yay -Scc --aur --save --noconfirm --aururl $VAUR_URL --aurrpcurl $VAUR_URL/rpc" \
+        'done'
+    assert $? 'failed to switch yay to VAUR'
+}
+
+
+configure_vaur_paru() {
+    #
+    # Set VAUR as the AUR source in the paru config and clear its AUR cache,
+    # because cached clones have a different git history. Exits on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_vaur_paru
+    #
+    # A user config takes priority over the system one
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}/paru/paru.conf"
+    local prefix=''
+    if [[ ! -f $config ]]; then
+        config='/etc/paru.conf'
+        prefix='sudo'
+    fi
+
+    if grep -qxF "AurUrl = ${VAUR_URL}" "$config"; then
+        printf_action 'paru uses VAUR already\n'
+        return 0
+    fi
+
+    [ -n "$prefix" ] && action_request_permission "to edit ${config}"
+
+    # Drop old URLs first, a later one would override VAUR. The final grep
+    # catches a config without the [options] section.
+    action_run 'Switching paru to VAUR' \
+        "$prefix sed -i -E -e '/^\s*Aur(Rpc)?Url\s*=/d' -e '/^\[options\]/a AurUrl = ${VAUR_URL}' '$config' && grep -qxF 'AurUrl = ${VAUR_URL}' '$config'" \
+        'done'
+    assert $? "failed to set VAUR in ${config}"
+
+    # --noconfirm would answer "no" to clearing the whole cache
+    action_run "Clearing paru's AUR cache" 'yes | paru -Sccd --aur' 'done'
+    assert $? "failed to clear paru's AUR cache"
+}
+
+
+main() {
+
+    ## Refuse to run as root
+    # makepkg cannot (and must not) be run as root, AUR helpers are for a real user
+    if [ "$EUID" -eq 0 ]; then
+        printf_error "%b\n" 'this script must be run as a non-root user'
+        exit 1
+    fi
+
+    ## Init
+
+    action_start_tui
+
+    ## Select items
+
+    local yay_item='yay - AUR helper written in Go'
+    local paru_item='paru - AUR helper written in Rust'
+    local vaur_item='VAUR - verified AUR source for yay and paru (clears their AUR cache)'
+
+    local choices
+    choices=$(action_choose_items --selected "${yay_item},${vaur_item}" 'Confirm Items' \
+                  "$yay_item" "$paru_item" "$vaur_item") || return 0
+
+    # Empty choice means nothing to do -> exit
+    if [ -z "$choices" ]; then
+        echo
+        return 0
+    fi
+
+    ## Install
+
+    printf_section "Installing & Configuring\n"
+
+    # Create unique temp dir for the PKGBUILD clones
+    BUILD_DIR=$(mktemp -d)
+    assert $? "can't create temporary directory"
+    trap 'rm -rf "$BUILD_DIR"' EXIT
+
+    has_choice "$choices" '^yay'  && install_yay
+    has_choice "$choices" '^paru' && install_paru
+    # Runs last to cover the helpers installed above
+    has_choice "$choices" '^vaur' && configure_vaur
+
+    return 0
+}
+
+
+main "$@"
