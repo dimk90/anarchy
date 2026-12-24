@@ -232,11 +232,10 @@ hl.config({
 
 hl.config({
     input = {
-        -- Keep "us" first: binds are matched against the first layout
-        kb_layout  = "us,ru",
+        kb_layout  = "us", -- languages.lua adds more layouts
         kb_variant = "",
         kb_model   = "",
-        kb_options = "grp:caps_toggle", -- Caps Lock switches the layout
+        kb_options = "",
         kb_rules   = "",
 
         follow_mouse = 1,
@@ -408,6 +407,11 @@ require("shell")
 -- after Noctalia's first start. With this line here, the template appends nothing to this file.
 if package.searchpath("noctalia", package.path) then
     require("noctalia").apply_theme()
+end
+
+-- Keyboard layouts and the switch key, written by install-desktop when languages are selected
+if package.searchpath("languages", package.path) then
+    require("languages")
 end
 
 -- Machine-specific settings, written by the user and never installed by install-desktop.

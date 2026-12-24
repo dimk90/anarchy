@@ -55,8 +55,8 @@ type = "noctalia/wallhaven:wallhaven"
 type = "michael-retunzew/hyprland-settings:button"
 
 [widget.keyboard_layout]
-# Active keyboard layout code without the glyph, click switches to the next layout
-# (layouts are set in hypr/hyprland.lua)
+# Active keyboard layout code without the glyph, click switches to the next layout.
+# Hidden until install-desktop adds languages (hypr/languages.lua)
 hide_when_single_layout = true
 show_glyph = false
 

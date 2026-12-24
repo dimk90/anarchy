@@ -22,6 +22,21 @@ set +o errexit # disable exit on non-zero exit code
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 # Owned by the Hyprland Settings plugin, hyprland.lua requires it
 HYPR_SETTINGS="${HYPR_DIR}/hyprland-settings.lua"
+# Written by write_languages from the selected languages, hyprland.lua loads it if present
+export LANGUAGES_CONF="${HYPR_DIR}/languages.lua"
+# Menu entries of select_languages as name:layout, layouts are listed in
+# /usr/share/X11/xkb/rules/base.lst
+LANGUAGES=(
+    'Bulgarian:bg' 'Croatian:hr' 'Czech:cz' 'Danish:dk'
+    'Dutch:nl' 'English (UK):gb' 'Estonian:ee' 'Finnish:fi'
+    'French:fr' 'German:de' 'Greek:gr' 'Hungarian:hu'
+    'Icelandic:is' 'Italian:it' 'Latvian:lv' 'Lithuanian:lt'
+    'Norwegian:no' 'Polish:pl' 'Portuguese:pt' 'Romanian:ro'
+    'Russian:ru' 'Serbian:rs' 'Slovak:sk' 'Slovenian:si'
+    'Spanish:es' 'Swedish:se' 'Turkish:tr' 'Ukrainian:ua'
+)
+# XKB supports 4 layouts at once, and English (US) always takes the first
+MAX_LANGUAGES=3
 NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 # Written by write_noctalia_templates, not installed from the repo
 export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
@@ -132,6 +147,76 @@ write_noctalia_templates() {
 }
 
 
+select_languages() {
+    #
+    # Ask which keyboard layouts to add to English (US). Languages from an
+    # existing languages.lua are pre-selected. Prints the XKB layouts, one per
+    # line, and nothing for an empty selection. UI is written to stderr.
+    # Returns 1 when the user cancels the menu.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   languages=$(select_languages) || return 0
+    #
+    local current=''
+    [ -f "$LANGUAGES_CONF" ] &&
+        current=$(sed -nE 's/^ *kb_layout *= *"us,([^"]*)".*/\1/p' "$LANGUAGES_CONF")
+
+    # gum matches --selected against names, not layouts
+    local language selected=''
+    for language in "${LANGUAGES[@]}"; do
+        [[ ",${current}," == *",${language##*:},"* ]] && selected+="${selected:+,}${language%%:*}"
+    done
+
+    local section
+    section=$(prefix_printf "$(bullet_section)" "Select Languages (English + up to ${MAX_LANGUAGES})")
+
+    local layouts
+    layouts=$(gum choose --limit="$MAX_LANGUAGES"   \
+                         --label-delimiter=':'      \
+                         --selected="$selected"     \
+                         --cursor='   > '           \
+                         --header "${section}"      \
+                         "${LANGUAGES[@]}") || return 1
+
+    printf "%s\n" "$section" >&2 # repaint header gum cleared on selection
+    local summary="${layouts//$'\n'/, }"
+    printf_action "Selected languages: ${STYLE_CLR}%s\n" "${summary:-none}" >&2
+
+    printf "%s\n" "$layouts"
+}
+
+
+# shellcheck disable=SC2329
+write_languages() {
+    #
+    # Write languages.lua with the keyboard layouts and the switch key.
+    # Every run replaces the file.
+    #
+    # Parameters:
+    #   $1 - layouts - comma-separated XKB layouts to add to English (US).
+    #
+    # Example:
+    #   write_languages 'fi,ru'
+    #
+    local layouts="$1"
+
+    printf '%s\n' \
+        '-- Keyboard layouts, written by install-desktop from the selected languages' \
+        '-- Every run of install-desktop replaces or removes this file' \
+        '' \
+        'hl.config({' \
+        '    input = {' \
+        '        -- Keep "us" first: binds are matched against the first layout' \
+        "        kb_layout  = \"us,${layouts}\"," \
+        '        kb_options = "grp:caps_toggle", -- Caps Lock switches the layout' \
+        '    },' \
+        '})' > "$LANGUAGES_CONF"
+}
+
+
 verify_display_manager() {
     #
     # Check that no display manager other than greetd is enabled, because two
@@ -214,13 +299,16 @@ configure_hyprland() {
     # machine-specific settings is left to the user, hyprland.lua loads it if present.
     # Create an empty hyprland-settings.lua for the Hyprland Settings plugin if it
     # is missing. hyprland.lua requires it, and the plugin fills it.
+    # Write languages.lua, or remove it when no language is selected.
     #
     # Parameters:
-    #   None.
+    #   $1 - languages - newline-separated XKB layouts from select_languages, may be empty.
     #
     # Example:
-    #   configure_hyprland
+    #   configure_hyprland "$languages"
     #
+    local languages="$1"
+
     printf_section "Configuring Hyprland\n"
 
     mkdir -p "$HYPR_DIR"
@@ -232,6 +320,20 @@ configure_hyprland() {
 
     # Never overwritten: it holds the settings saved in the panel
     action_run "Create ${STYLE_CLR}${HYPR_SETTINGS}" "[ -f '${HYPR_SETTINGS}' ] || touch '${HYPR_SETTINGS}'" 'done'
+
+    if [ -n "$languages" ]; then
+        export -f write_languages
+        action_run "Set keyboard layouts ${STYLE_CLR}us ${languages//$'\n'/ }" \
+            "write_languages '${languages//$'\n'/,}'" 'done'
+        assert $? "can't write ${LANGUAGES_CONF}"
+    elif [ -f "$LANGUAGES_CONF" ]; then
+        action_run "Remove ${STYLE_CLR}${LANGUAGES_CONF}" "rm '${LANGUAGES_CONF}'" 'done'
+        assert $? "can't remove ${LANGUAGES_CONF}"
+    fi
+
+    # Hyprland doesn't watch languages.lua until it has loaded it once
+    [ -n "${HYPRLAND_INSTANCE_SIGNATURE-}" ] &&
+        action_run 'Reload Hyprland' 'hyprctl reload' 'done'
 
     return 0
 }
@@ -479,15 +581,23 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode')
-    local selected='*'
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode' 'Language Switcher')
+    local selected='Noto Fonts,Ghostty,File Manager - Luciole,GNOME Keyring,Greeter - Noctalia,Theme - VSCode'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
         selected='Ghostty,File Manager - Luciole,GNOME Keyring,Greeter - Noctalia,Theme - VSCode,Iosevka Fonts'
     fi
 
+    # Off by default, a re-run keeps it on while languages.lua exists
+    [ -f "$LANGUAGES_CONF" ] && selected+=',Language Switcher'
+
     local choices
     choices=$(action_choose_items --selected "$selected" 'Confirm Optional Items' "${items[@]}") || return 0
+
+    local languages=''
+    if has_choice "$choices" 'language switcher'; then
+        languages=$(select_languages) || return 0
+    fi
 
     ## Check prerequisites
 
@@ -496,7 +606,7 @@ main() {
     ## Install and configure
 
     install_packages "$choices"
-    configure_hyprland
+    configure_hyprland "$languages"
     has_choice "$choices" 'ghostty' && configure_ghostty
     configure_noctalia "$choices"
     has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
@@ -510,6 +620,7 @@ main() {
     fi
 
     printf_info "%b\n" 'press SUPER + F1 to see all keybinds'
+    [ -n "$languages" ] && printf_info "%b\n" 'press Caps Lock to switch the keyboard layout'
 
     # The template only rewrites the theme file inside the extension
     if has_choice "$choices" 'theme - vscode'; then

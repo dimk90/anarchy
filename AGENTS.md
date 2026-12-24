@@ -62,7 +62,7 @@ Selection Menus section.
 - `boot/`: Limine bootloader config, kernel cmdline, pacman hooks
 - `cli/`: Config files for bat, eza, fzf helpers, git theming
 - `desktop/`: Desktop configs for `install-desktop`
-  - `hypr/`: Hyprland config (`hyprland.lua`), workspace bind helpers (`workspaces.lua`) and Noctalia integration (`shell.lua`, not `noctalia.lua`, which the Noctalia Hyprland color template owns). `hyprland.lua` also loads the user-owned `user.lua` if it exists, which is never installed, and last `hyprland-settings.lua`, which the Hyprland Settings Noctalia plugin owns and `install-desktop` only creates empty
+  - `hypr/`: Hyprland config (`hyprland.lua`), workspace bind helpers (`workspaces.lua`) and Noctalia integration (`shell.lua`, not `noctalia.lua`, which the Noctalia Hyprland color template owns). `hyprland.lua` also loads `languages.lua` (keyboard layouts), which `install-desktop` writes from the selected languages, and the user-owned `user.lua`, which is never installed, if they exist, and last `hyprland-settings.lua`, which the Hyprland Settings Noctalia plugin owns and `install-desktop` only creates empty
   - `noctalia/`: Noctalia Shell config (`config.toml`)
   - `ghostty/`: Ghostty config (`config.ghostty`) and its font include (`fonts.ghostty`)
   - `fontconfig/`: fontconfig defaults (`50-iosevka.conf`)
