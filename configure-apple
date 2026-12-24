@@ -58,8 +58,8 @@ verify_prerequisites() {
 ask_airplay_pin() {
     #
     # Ask for the fixed AirPlay pin until it is valid and store it in
-    # AIRPLAY_PIN. The input is masked. The pin from an existing config is
-    # filled in. Returns 1 when the user cancels.
+    # AIRPLAY_PIN. The input is masked. An empty input keeps the pin from an
+    # existing config. Returns 1 when the user cancels.
     #
     # Parameters:
     #   None.
@@ -72,16 +72,25 @@ ask_airplay_pin() {
     local title
     title=$(printf_action 'AirPlay pin')
 
-    local pin=''
-    [ -f "$UXPLAY_CONFIG" ] && pin=$(sed -nE 's/^pin ([0-9]{4})$/\1/p' "$UXPLAY_CONFIG")
+    local current_pin=''
+    [ -f "$UXPLAY_CONFIG" ] && current_pin=$(sed -nE 's/^pin ([0-9]{4})$/\1/p' "$UXPLAY_CONFIG")
 
+    local placeholder='4 digits, asked on the first iPhone connection'
+    [ -n "$current_pin" ] && placeholder='4 digits, leave empty to keep the current pin'
+
+    local pin
     while true; do
         pin=$(gum input --password --char-limit=4                                      \
                         --no-show-help                                                 \
-                        --value="$pin"                                                 \
-                        --placeholder='4 digits, asked on the first iPhone connection' \
+                        --placeholder="$placeholder"                                   \
                         --prompt="${title} $(gum style --foreground "$GUM_WHITE" '>') " \
                         </dev/tty) || return 1
+
+        if [[ -z $pin && -n $current_pin ]]; then
+            AIRPLAY_PIN="$current_pin"
+            action_run 'AirPlay pin' '' 'unchanged'
+            return 0
+        fi
 
         # UxPlay accepts 0001-9999
         [[ $pin =~ ^[0-9]{4}$ && $pin != '0000' ]] && break
