@@ -232,10 +232,11 @@ hl.config({
 
 hl.config({
     input = {
-        kb_layout  = "us",
+        -- Keep "us" first: binds are matched against the first layout
+        kb_layout  = "us,ru",
         kb_variant = "",
         kb_model   = "",
-        kb_options = "",
+        kb_options = "grp:caps_toggle", -- Caps Lock switches the layout
         kb_rules   = "",
 
         follow_mouse = 1,

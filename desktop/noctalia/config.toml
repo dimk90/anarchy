@@ -41,8 +41,10 @@ directory = "~/Pictures/Wallpapers"
 
 [bar.default]
 # Default start lane with the Wallhaven button in place of the wallpaper picker one and
-# the Hyprland Settings button after it, the center and end lanes keep their defaults
+# the Hyprland Settings button after it, the center lane keeps its defaults
 start = ["launcher", "wallhaven", "hyprland-settings", "workspaces"]
+# Default end lane with the keyboard layout added after the clipboard
+end = ["media", "tray", "notifications", "clipboard", "keyboard_layout", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
 
 [widget.wallhaven]
 # Opens the Wallhaven panel to search wallhaven.cc and apply a wallpaper
@@ -51,6 +53,12 @@ type = "noctalia/wallhaven:wallhaven"
 [widget.hyprland-settings]
 # Opens the Hyprland Settings panel for displays (resolution, scale), input and look
 type = "michael-retunzew/hyprland-settings:button"
+
+[widget.keyboard_layout]
+# Active keyboard layout code without the glyph, click switches to the next layout
+# (layouts are set in hypr/hyprland.lua)
+hide_when_single_layout = true
+show_glyph = false
 
 [widget.workspaces]
 # Show workspace names: each monitor numbers its workspaces 1-10, while IDs on the second
