@@ -65,6 +65,10 @@ show_glyph = false
 # monitor start at 11 (hypr/workspaces.lua)
 label_source = "name"
 
+[osd.kinds]
+# No popup on layout switch, the bar widget already shows the layout
+keyboard_layout = false
+
 [plugins]
 # Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/shell.lua)
 # Wallhaven: wallpaper browser, opened from the bar (needs python and imagemagick)
