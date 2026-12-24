@@ -184,11 +184,12 @@ install_keymap() {
 
 install_locale() {
     #
-    # Set console locale to en_US.UTF-8
+    # Set system locale to en_US.UTF-8 with en_GB.UTF-8 for LC_TIME: the week
+    # starts on Monday (Noctalia calendar reads it from there), time is 24h
     #
     printf_section "Configuring locale\n"
 
-    ## Uncomment en_US.UTF-8 in /etc/locale.gen
+    ## Uncomment locales in /etc/locale.gen
 
     # Backup /etc/locale.gen if it exists
     if [ -f '/etc/locale.gen' ]; then
@@ -199,21 +200,24 @@ install_locale() {
         action_run "Backup created: ${STYLE_CLR}${backup_name}"
     fi
 
-    # Enable en_US.UTF-8 in /etc/locale.gen
+    # Enable locales in /etc/locale.gen
     action_request_permission 'for modifying /etc/locale.gen'
-    action_run "$(printf "%b %b %b"   \
-                         "$(gum style --faint 'Enable')" \
-                         "$(gum style --bold --foreground "$GUM_YELLOW" 'en_US.UTF-8')" \
-                         "$(gum style --faint 'in /etc/locale.gen')${STYLE_DIM}")" \
-        "replace_line /etc/locale.gen '^#en_US.UTF-8 UTF-8' 'en_US.UTF-8 UTF-8' $(check_sudo)"  \
-        'done'
-    assert $? "can't modify /etc/locale.gen"
+    local locale
+    for locale in 'en_US.UTF-8' 'en_GB.UTF-8'; do
+        action_run "$(printf "%b %b %b"   \
+                             "$(gum style --faint 'Enable')" \
+                             "$(gum style --bold --foreground "$GUM_YELLOW" "$locale")" \
+                             "$(gum style --faint 'in /etc/locale.gen')${STYLE_DIM}")" \
+            "replace_line /etc/locale.gen '^#${locale} UTF-8' '${locale} UTF-8' $(check_sudo)"  \
+            'done'
+        assert $? "can't modify /etc/locale.gen"
+    done
 
     ## Generate locale
 
     action_request_permission 'for generating locale'
-    action_run 'Regenerate locale' "$(check_sudo) locale-gen" 'done'
-    assert $? "can't generate locale"
+    action_run 'Regenerate locales' "$(check_sudo) locale-gen" 'done'
+    assert $? "can't generate locales"
 
     ## Set locale in /etc/locale.conf
 
@@ -228,9 +232,10 @@ install_locale() {
 
     # Update /etc/locale.conf
     local cmd_update_locale
-    cmd_update_locale=$(printf '%b && %b' \
-        "remove_line '/etc/locale.conf' '^LANG=' $(check_sudo)" \
-        "echo 'LANG=en_US.UTF-8' | as_root tee -a /etc/locale.conf")
+    cmd_update_locale=$(printf '%b && %b && %b' \
+        "remove_line '/etc/locale.conf' '^(LANG|LC_TIME)=' $(check_sudo)" \
+        "echo 'LANG=en_US.UTF-8' | as_root tee -a /etc/locale.conf" \
+        "echo 'LC_TIME=en_GB.UTF-8' | as_root tee -a /etc/locale.conf")
     action_request_permission 'for modifying /etc/locale.conf'
     action_run 'Updating locale.conf' "${cmd_update_locale}" 'done'
     assert $? "can't modify /etc/locale.conf"
@@ -247,7 +252,7 @@ main() {
 
     local choices
     choices=$(action_choose_items 'Confirm Items'                                      \
-                  'Locale - Set console locale to en_US.UTF-8'                         \
+                  'Locale - Set locale to en_US.UTF-8 with en_GB.UTF-8 time format'    \
                   'Keymap - US/ANSI keyboard with extra bindings for CTRL,SHIFT,ALT'   \
                   'Font - HiDPI modern font for native terminal'                       \
                   'Mouse - GPM daemon for console copy/paste (select + middle-click)') || return 0
