@@ -199,6 +199,16 @@ Configure aliases for common commands, listed in [doc/ALIASES.md](doc/ALIASES.md
 curl -fsSL https://dimk90.github.io/anarchy/configure-alias | bash
 ```
 
+### git ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Configure the global git settings. Each item is selectable: user and email, `develop` as
+the default branch, `EDITOR` as the editor, no pager for `git branch`, no line ending
+conversion, long paths, fast-forward only pull with autostash, automatic upstream on push,
+and Git LFS. Installs `git` and `git-lfs` if they are missing:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/configure-git | bash
+```
+
 ### zram ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
 Configure zram using `zram-generator`:
@@ -240,6 +250,20 @@ Fonts are installed system-wide to `/usr/local/share/fonts`:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/install-font | bash
 ```
+
+### desktop ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Install and configure a [Hyprland](https://hypr.land/) desktop with Noctalia Shell.
+Optional items are selectable: Noto fonts, Ghostty, the Luciole file manager, GNOME Keyring,
+Noctalia Greeter, a VS Code color theme, and a keyboard layout switcher. Iosevka as the
+default font is offered when `install-font` has already installed it. Must be run as a
+non-root user:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/install-desktop | bash
+```
+
+Keybinds are listed in [doc/desktop-keybinds.pdf](doc/desktop-keybinds.pdf), or press
+`SUPER + F1` on the desktop.
 
 ### modern-cli ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white) ![Ubuntu 24.04 LTS](https://img.shields.io/badge/Ubuntu_24.04_LTS-E95420?style=flat-square&logo=ubuntu&logoColor=white)
 

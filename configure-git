@@ -1,0 +1,230 @@
+#!/bin/bash
+
+# Treat unset variables as an error and exit immediately
+set -o nounset
+
+
+## Imports
+
+
+set -o errexit # exit on non-zero exit code
+
+COMMON=$(curl -fsSL "https://dimk90.github.io/anarchy/common")
+# shellcheck source=common
+source <(echo "$COMMON")
+
+set +o errexit # disable exit on non-zero exit code
+
+
+## Globals
+
+
+# Used when git has no value yet and the input is left empty
+DEFAULT_USER_NAME='Dmitry Makarov'
+DEFAULT_USER_EMAIL='makarovdmv@gmail.com'
+# Commit identity, set by ask_identity
+USER_NAME=''
+USER_EMAIL=''
+
+
+## Routines
+
+
+ask_git_value() {
+    #
+    # Ask for a git setting and print the answer to stdout. The input starts
+    # with the current global value. An empty input means the default value.
+    # Returns 1 when the user cancels.
+    #
+    # Parameters:
+    #   $1 - key - git setting, e.g. 'user.name'.
+    #   $2 - default - value for an empty input.
+    #
+    # Example:
+    #   name=$(ask_git_value 'user.name' 'John Smith') || return 1
+    #
+    local key="$1"
+    local default="$2"
+
+    local title
+    title=$(printf_action "$key")
+
+    # Empty when the setting or git itself is missing
+    local current
+    current=$(git config --global --get "$key" 2>> "$LOG_FILE")
+
+    local value
+    value=$(gum input --no-show-help                                                 \
+                      --value="$current"                                             \
+                      --placeholder="leave empty to use ${default}"                  \
+                      --prompt="${title} $(gum style --foreground "$GUM_WHITE" '>') " \
+                      </dev/tty) || return 1
+
+    printf '%s\n' "${value:-$default}"
+}
+
+
+ask_identity() {
+    #
+    # Ask for the commit name and email and store them in USER_NAME and
+    # USER_EMAIL. Returns 1 when the user cancels.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   ask_identity || return 0
+    #
+    printf_section "Setting User and Email\n"
+
+    USER_NAME=$(ask_git_value 'user.name' "$DEFAULT_USER_NAME") || return 1
+    printf_action "user.name: ${STYLE_CLR}%s\n" "$USER_NAME"
+
+    USER_EMAIL=$(ask_git_value 'user.email' "$DEFAULT_USER_EMAIL") || return 1
+    printf_action "user.email: ${STYLE_CLR}%s\n" "$USER_EMAIL"
+}
+
+
+set_git_param() {
+    #
+    # Set a global git setting. Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   $1 - key - git setting, e.g. 'pull.ff'.
+    #   $2 - value - new value.
+    #
+    # Example:
+    #   set_git_param 'pull.ff' 'only'
+    #
+    local key="$1"
+    local value="$2"
+
+    # @Q quotes the value, because action_run evaluates the command as a string.
+    # --replace-all also works when the setting has several values.
+    action_run "Set ${STYLE_CLR}${key}${STYLE_DIM} to ${STYLE_CLR}${value}" \
+        "git config --global --replace-all ${key} ${value@Q}" 'done'
+    assert $? "can't set ${key}"
+}
+
+
+remove_git_editor() {
+    #
+    # Remove the global core.editor, so git opens EDITOR. Exits with status 1
+    # on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   remove_git_editor
+    #
+    local title="Remove ${STYLE_CLR}core.editor"
+
+    if ! git config --global --get-all core.editor &>> "$LOG_FILE"; then
+        action_run "$title" '' 'not set'
+        return 0
+    fi
+
+    action_run "$title" 'git config --global --unset-all core.editor' 'done'
+    assert $? "can't remove core.editor"
+}
+
+
+install_packages() {
+    #
+    # Install git, and git-lfs when LFS is selected. Exits with status 1 on
+    # failure.
+    #
+    # Parameters:
+    #   $1 - choices - selected menu items.
+    #
+    # Example:
+    #   install_packages "$choices"
+    #
+    local choices="$1"
+
+    printf_section "Installing Packages\n"
+
+    action_require_package 'git'
+    has_choice "$choices" '^lfs' && action_require_package 'git-lfs'
+}
+
+
+configure_git() {
+    #
+    # Apply the selected settings to the global git config. Exits with
+    # status 1 on failure.
+    #
+    # Parameters:
+    #   $1 - choices - selected menu items.
+    #
+    # Example:
+    #   configure_git "$choices"
+    #
+    local choices="$1"
+
+    printf_section "Configuring Git\n"
+
+    if has_choice "$choices" '^user and email'; then
+        set_git_param 'user.name' "$USER_NAME"
+        set_git_param 'user.email' "$USER_EMAIL"
+    fi
+
+    has_choice "$choices" '^default branch' && set_git_param 'init.defaultBranch' 'develop'
+    has_choice "$choices" '^editor'         && remove_git_editor
+    has_choice "$choices" '^branch list'    && set_git_param 'pager.branch' 'false'
+    has_choice "$choices" '^line endings'   && set_git_param 'core.autocrlf' 'false'
+    has_choice "$choices" '^long paths'     && set_git_param 'core.longpaths' 'true'
+
+    if has_choice "$choices" '^pull'; then
+        set_git_param 'pull.rebase' 'false'
+        # Stop when the branches have diverged, so the user picks merge or rebase
+        set_git_param 'pull.ff' 'only'
+        set_git_param 'pull.autoStash' 'true'
+    fi
+
+    has_choice "$choices" '^push' && set_git_param 'push.autoSetupRemote' 'true'
+
+    if has_choice "$choices" '^lfs'; then
+        # --skip-repo keeps the hooks of a repo in the current directory unchanged
+        action_run 'Enable Git LFS' 'git lfs install --skip-repo' 'enabled'
+        assert $? "can't enable Git LFS"
+    fi
+}
+
+
+main() {
+
+    ## Init
+
+    action_start_tui
+
+    ## Ask user for settings
+
+    local choices
+    choices=$(action_choose_items --label 'settings' 'Confirm Settings' \
+                  'User and Email - name and email in commits'          \
+                  'Default Branch - develop for new repos'              \
+                  'Editor - remove core.editor to use EDITOR'           \
+                  'Branch List - no pager for git branch'               \
+                  'Line Endings - no conversion'                        \
+                  'Long Paths - only has effect on Windows'             \
+                  'Pull - fast-forward only with autostash'             \
+                  'Push - set upstream on first push'                   \
+                  'LFS - install and enable Git LFS') || return 0
+    [ -z "$choices" ] && { echo; return 0; }
+
+    if has_choice "$choices" '^user and email'; then
+        ask_identity || return 0
+    fi
+
+    ## Set up git
+
+    install_packages "$choices"
+    configure_git "$choices"
+
+    return 0
+}
+
+
+main "$@"
