@@ -15,6 +15,7 @@ export GUM_RED=160
 export GUM_GREEN=77
 export GUM_MAGENTA=212
 export GUM_WHITE=231
+export GUM_GRAY=243
 
 # ANSI Colors with escape sequence
 
@@ -304,14 +305,14 @@ bullet_warning() {
     #
     if is_command_available 'gum'; then
         printf "%b%b%b"                                              \
-            "$(gum style --faint '[')"                               \
+            "$(gum style --foreground "$GUM_GRAY" '[')"              \
             "$(gum style --bold --foreground $GUM_YELLOW 'WARNING')" \
-            "$(gum style --faint ']')"
+            "$(gum style --foreground "$GUM_GRAY" ']')"
     else
         printf "%b%b%b"                                    \
-            "${STYLE_DIM}[${STYLE_CLR}"                    \
+            "${FG_BLACK}[${STYLE_CLR}"                     \
             "${STYLE_BOLD}${FG_YELLOW}WARNING${STYLE_CLR}" \
-            "${STYLE_DIM}]${STYLE_CLR}"
+            "${FG_BLACK}]${STYLE_CLR}"
     fi
 }
 
@@ -322,14 +323,14 @@ bullet_error() {
     #
     if is_command_available 'gum'; then
         printf "%b%b%b"                                         \
-            "$(gum style --faint '[')"                          \
+            "$(gum style --foreground "$GUM_GRAY" '[')"         \
             "$(gum style --bold --foreground $GUM_RED 'ERROR')" \
-            "$(gum style --faint ']')"
+            "$(gum style --foreground "$GUM_GRAY" ']')"
     else
         printf "%b%b%b"                               \
-            "${STYLE_DIM}[${STYLE_CLR}"               \
+            "${FG_BLACK}[${STYLE_CLR}"                \
             "${STYLE_BOLD}${FG_RED}ERROR${STYLE_CLR}" \
-            "${STYLE_DIM}]${STYLE_CLR}"
+            "${FG_BLACK}]${STYLE_CLR}"
     fi
 }
 
@@ -340,14 +341,14 @@ bullet_info() {
     #
     if is_command_available 'gum'; then
         printf "%b%b%b"                                         \
-            "$(gum style --faint '[')"                          \
+            "$(gum style --foreground "$GUM_GRAY" '[')"         \
             "$(gum style --bold --foreground $GUM_BLUE 'INFO')" \
-            "$(gum style --faint ']')"
+            "$(gum style --foreground "$GUM_GRAY" ']')"
     else
         printf "%b%b%b"                               \
-            "${STYLE_DIM}[${STYLE_CLR}"               \
+            "${FG_BLACK}[${STYLE_CLR}"                \
             "${STYLE_BOLD}${FG_BLUE}INFO${STYLE_CLR}" \
-            "${STYLE_DIM}]${STYLE_CLR}"
+            "${FG_BLACK}]${STYLE_CLR}"
     fi
 }
 

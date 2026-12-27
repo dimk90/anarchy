@@ -149,7 +149,7 @@ Colors encode UI roles; don't choose them ad hoc:
 | Ordinary inline emphasis | Default color after `${STYLE_CLR}` |
 | Yellow highlight (prominent package, path, device, command, or selection) | Bold yellow after `${STYLE_CLR}` |
 | Success / failure status | Bold green / red after `${STYLE_CLR}` |
-| `[WARNING]` / `[ERROR]` / `[INFO]` label | Bold yellow / red / blue with faint brackets |
+| `[WARNING]` / `[ERROR]` / `[INFO]` label | Bold yellow / red / blue with gray brackets |
 | Destructive emphasis | Bold red |
 | Prompt marker, spinner, menu header | White |
 | Menu cursor and selected item | Green |
