@@ -2,7 +2,7 @@
 
 ## Desktop
 
-- [ ] gvfs-afc: AFC support for iPhones and iPads - File Manager.
+- [x] gvfs-afc: AFC support for iPhones and iPads - File Manager.
 - [ ] Plymouth.
 - [ ] Wallpaper app.
   - [x] wallhaven + https://wallhaven.cc/

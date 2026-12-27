@@ -119,6 +119,24 @@ install_uxplay() {
 }
 
 
+install_file_access() {
+    #
+    # Install the GVfs backend that shows an iPhone or iPad connected by USB in
+    # the file manager. usbmuxd comes as a dependency and is started by udev.
+    # Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   install_file_access
+    #
+    printf_section "Installing USB File Access\n"
+
+    action_require_package 'gvfs-afc'
+}
+
+
 write_uxplay_config() {
     #
     # Write the UxPlay config with the pin from AIRPLAY_PIN. Only the user can
@@ -283,26 +301,53 @@ main() {
 
     action_start_tui
 
-    ## Pre-flight
+    ## Ask user for features to set up
 
-    verify_prerequisites
+    local choices
+    choices=$(action_choose_items --label 'features'        \
+                  'Confirm Apple Features'                  \
+                  'Screen Mirroring - UxPlay over Wi-Fi'    \
+                  'USB File Access - iPhone in file manager') || return 0
 
-    ## Ask user for the pin
+    # Empty choice means nothing to do -> exit
+    if [ -z "$choices" ]; then
+        echo
+        return 0
+    fi
 
-    ask_airplay_pin || return 0
+    ## Check and ask everything before the first change
 
-    ## Set up UxPlay
+    if has_choice "$choices" 'screen mirroring'; then
+        verify_prerequisites
+        ask_airplay_pin || return 0
+    fi
 
-    install_uxplay
+    ## Set up selected features
 
-    printf_section "Configuring UxPlay\n"
-    write_uxplay_config
-    allow_uxplay_ports
+    has_choice "$choices" 'usb file access' && install_file_access
 
-    enable_uxplay_service
+    if has_choice "$choices" 'screen mirroring'; then
+        install_uxplay
 
-    printf_info "%b" "on the iPhone open Control Center → Screen Mirroring → ${AIRPLAY_NAME} and enter the pin"
-    printf_info "%b\n" 'after switching to another network run: systemctl --user restart uxplay'
+        printf_section "Configuring UxPlay\n"
+        write_uxplay_config
+        allow_uxplay_ports
+
+        enable_uxplay_service
+    fi
+
+    ## Print usage hints
+
+    if has_choice "$choices" 'usb file access'; then
+        printf_info "%b" 'to see iPhone files restart the file manager, connect the unlocked iPhone by USB and tap Trust'
+    fi
+
+    if has_choice "$choices" 'screen mirroring'; then
+        printf_info "%b" "on the iPhone open Control Center → Screen Mirroring → ${AIRPLAY_NAME} and enter the pin"
+        printf_info "%b" 'after switching to another network run: systemctl --user restart uxplay'
+    fi
+
+    echo
 
     return 0
 }

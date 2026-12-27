@@ -287,19 +287,28 @@ curl -fsSL https://dimk90.github.io/anarchy/configure-pi | bash
 
 ### apple ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
-Mirror an iPhone screen over the local network with
+Set up iPhone features. Each one is selectable:
+
+**Screen Mirroring** over the local network with
 [UxPlay](https://github.com/FDH2/UxPlay), an AirPlay receiver. Installs `uxplay-git`
 from the AUR, writes `~/.config/uxplayrc` with the hostname as the AirPlay name, and
 opens the ports if `ufw` is active. Asks for a fixed 4-digit pin, which the iPhone needs
 on the first connection. Enables the `uxplay` user service, so UxPlay starts with the
 graphical session. Requires `yay` or `paru` (`install-aur`) and NetworkManager.
+
+**USB File Access** with `gvfs-afc`, which shows iPhone photos, videos and app documents
+in a file manager with GVfs support, such as Luciole.
+
 Must be run as a non-root user:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-apple | bash
 ```
 
-Then pick the hostname in Control Center → Screen Mirroring. UxPlay reads the IP address
-only at start, so restart it after switching to another network:
+For file access, connect the unlocked iPhone by USB, tap **Trust** and open it in
+the file manager.
+
+For mirroring, pick the hostname in Control Center → Screen Mirroring. UxPlay
+reads the IP address only at start, so restart it after switching to another network:
 `systemctl --user restart uxplay`.
 
 
