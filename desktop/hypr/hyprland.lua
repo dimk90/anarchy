@@ -332,10 +332,7 @@ hl.config({
     },
 })
 
--- 4. Session
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"), { description = "Exit Hyprland" })
-
--- 5. Media
+-- 4. Media
 -- Laptop multimedia keys for volume and LCD brightness
 -- Disabled: Noctalia binds change the volume and show an OSD (shell.lua)
 -- hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
