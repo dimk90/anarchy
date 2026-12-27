@@ -42,9 +42,9 @@ NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
 # Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/shell.lua)
 CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
-# Enabled in desktop/noctalia/config.toml, opened from the bar
+# Enabled in desktop/noctalia/config.toml, its bar button is off by default
 WALLHAVEN_PLUGIN='noctalia/wallhaven'
-# Enabled in desktop/noctalia/config.toml, opened from the bar, writes HYPR_SETTINGS
+# Enabled in desktop/noctalia/config.toml, writes HYPR_SETTINGS
 HYPR_SETTINGS_PLUGIN='michael-retunzew/hyprland-settings'
 # Same as [wallpaper] directory in desktop/noctalia/config.toml
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"

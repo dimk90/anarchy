@@ -9,6 +9,19 @@ polkit_agent = true
 font_family = "Iosevka Text"
 lang = "en"
 
+[shell.launcher]
+category_icons_only = true
+layout = "simple"
+
+[shell.panel]
+# Open next to the clicked bar widget
+open_near_click_control_center = true
+open_near_click_session = true
+
+[shell.screen_corners]
+enabled = true
+size = 20
+
 [shell.screenshot]
 # Every screenshot opens the annotation editor: Enter or Ctrl+C copies to the clipboard,
 # Ctrl+S also saves to ~/Pictures, both close the editor. Esc closes without copying
@@ -24,8 +37,10 @@ auto_sync = true
 # Dark mode with colors taken from the wallpaper (defaults: follow and the built-in Noctalia palette)
 shell_mode = "dark"
 source = "wallpaper"
-# Tonal Spot keeps the colors calm, Content (the default) follows the wallpaper colors closely
-wallpaper_scheme = "m3-tonal-spot"
+# Muted keeps the colors calm, Content (the default) follows the wallpaper colors closely
+wallpaper_scheme = "muted"
+# Standard terminal colors instead of ones from the palette (the default)
+terminal_colors = "standard"
 
 [theme.templates]
 enable_builtin_templates = true
@@ -39,26 +54,120 @@ transition_on_startup = true
 # install-desktop creates it (WALLPAPER_DIR)
 directory = "~/Pictures/Wallpapers"
 
+[control_center]
+width = 800
+
 [bar.default]
-# Default start lane with the Wallhaven button in place of the wallpaper picker one and
-# the Hyprland Settings button after it, the center lane keeps its defaults
-start = ["launcher", "wallhaven", "hyprland-settings", "workspaces"]
-# Default end lane with the keyboard layout added after the clipboard
-end = ["media", "tray", "notifications", "clipboard", "keyboard_layout", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
+# Widgets with enabled = false below stay in the lanes, so they can be turned on in Settings
+start = ["cpu", "ram", "spacer_4", "wallhaven", "workspaces"]
+center = ["control-center", "clock", "spacer_2", "date"]
+end = ["tray", "audio_visualizer", "media", "notifications", "clipboard", "keyboard_layout", "group:g1", "volume", "brightness", "battery", "spacer_3", "session"]
+margin_ends = 8
+widget_spacing = 8
+
+[[bar.default.capsule_group]]
+# Network and Bluetooth share one capsule
+id = "g1"
+members = ["network", "bluetooth"]
+enabled = true
+accordion = false
+accordion_direction = "end"
+fill = "surface_container"
+opacity = 1.0
+border_width = 1.0
+padding = 8.0
+radius = 8.0
+widget_spacing = 8
+
+[widget.cpu]
+capsule_padding = 8
+capsule_radius = 8
+show_cpu_cores = true
+show_value = false
+
+[widget.ram]
+label_min_width = 60
 
 [widget.wallhaven]
 # Opens the Wallhaven panel to search wallhaven.cc and apply a wallpaper
 type = "noctalia/wallhaven:wallhaven"
+enabled = false
 
-[widget.hyprland-settings]
-# Opens the Hyprland Settings panel for displays (resolution, scale), input and look
-type = "michael-retunzew/hyprland-settings:button"
+[widget.launcher]
+enabled = false
+
+[widget.control-center]
+enabled = false
+capsule = true
+capsule_padding = 8
+capsule_radius = 8
+
+[widget.date]
+format = "{:%d %B %Y}"
+
+[widget.tray]
+capsule = true
+capsule_padding = 8
+capsule_radius = 8
+
+[widget.audio_visualizer]
+capsule_radius = 8
+
+[widget.audio_visualizer.actions]
+left = "panel-toggle control-center media"
+middle = "none"
+
+[widget.media]
+enabled = false
+
+[widget.notifications]
+enabled = false
+
+[widget.clipboard]
+enabled = false
 
 [widget.keyboard_layout]
 # Active keyboard layout code without the glyph, click switches to the next layout.
 # Hidden until install-desktop adds languages (hypr/languages.lua)
 hide_when_single_layout = true
 show_glyph = false
+
+[widget.network]
+show_label = false
+show_tooltip = true
+
+[widget.bluetooth]
+show_tooltip = true
+
+[widget.volume]
+capsule = true
+capsule_padding = 10
+capsule_radius = 8
+font_scale = 0.9
+
+[widget.brightness]
+capsule = true
+capsule_padding = 10
+capsule_radius = 8
+
+[widget.battery]
+capsule = true
+capsule_padding = 10
+capsule_radius = 8
+display_mode = "graphic"
+scale = 0.75
+
+[widget.spacer_2]
+type = "spacer"
+length = 16
+
+[widget.spacer_3]
+type = "spacer"
+length = 16
+
+[widget.spacer_4]
+type = "spacer"
+length = 16
 
 [widget.workspaces]
 # Show workspace names: each monitor numbers its workspaces 1-10, while IDs on the second
@@ -69,8 +178,38 @@ label_source = "name"
 # No popup on layout switch, the bar widget already shows the layout
 keyboard_layout = false
 
+[idle]
+behavior_order = ["lock", "screen-off", "lock-and-suspend"]
+
+# Timeouts are in seconds
+[idle.behavior.lock]
+action = "lock"
+enabled = true
+timeout = 600.0
+
+[idle.behavior.screen-off]
+action = "screen_off"
+enabled = true
+timeout = 660.0
+
+[idle.behavior.lock-and-suspend]
+action = "lock_and_suspend"
+enabled = true
+timeout = 900.0
+
+[location]
+# Sunrise and sunset for the night light
+auto_locate = true
+
+[nightlight]
+enabled = true
+temperature_night = 4600
+
+[brightness]
+scheduled_night_brightness = 0.49
+
 [plugins]
 # Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/shell.lua)
-# Wallhaven: wallpaper browser, opened from the bar (needs python and imagemagick)
-# Hyprland Settings: writes hypr/hyprland-settings.lua, opened from the bar (needs lua, a hyprland dependency)
+# Wallhaven: wallpaper browser, its bar button is off by default (needs python and imagemagick)
+# Hyprland Settings: writes hypr/hyprland-settings.lua, has no bar button here (needs lua, a hyprland dependency)
 enabled = ["kenn/keybind-cheatsheet", "noctalia/wallhaven", "michael-retunzew/hyprland-settings"]
