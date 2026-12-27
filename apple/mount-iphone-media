@@ -1,0 +1,67 @@
+#!/bin/bash
+#
+# Mount the media storage of every iPhone or iPad connected by USB, so it shows
+# up in the file manager. GVfs lists only the "Documents on ..." volume itself.
+# Started by mount-iphone-media.service when a device is connected.
+# Installed by configure-apple to ~/.local/bin/.
+
+set -o nounset
+
+
+# usbmuxd starts together with this script and needs a moment to list the device
+DETECT_TIMEOUT=15
+RETRY_DELAY=3
+
+
+mount_media() {
+    #
+    # Mount the media storage of a device unless it is mounted already.
+    # Returns non-zero while the device is locked or not trusted.
+    #
+    # Parameters:
+    #   $1 - device_id - device ID printed by idevice_id.
+    #
+    # Example:
+    #   mount_media '00008130-000410280A42001C' || echo 'not ready'
+    #
+    local device_id="$1"
+    local uri="afc://${device_id}/"
+
+    timeout 10 gio info "$uri" &> /dev/null && return 0
+
+    # No stdin, so gio can't wait for an answer
+    timeout 30 gio mount "$uri" < /dev/null &> /dev/null || return 1
+
+    printf 'mounted %s\n' "$uri"
+}
+
+
+main() {
+    local device_ids device_id
+    local is_detected=''
+    local is_pending
+
+    # Retry until every device is mounted or disconnected. Unlocking the phone
+    # and tapping Trust can take any time.
+    while true; do
+        device_ids=$(idevice_id -l 2> /dev/null)
+
+        if [ -n "$device_ids" ]; then
+            is_detected='yes'
+            is_pending=''
+
+            while read -r device_id; do
+                mount_media "$device_id" || is_pending='yes'
+            done <<< "$device_ids"
+
+            [ -z "$is_pending" ] && return 0
+        elif [ -n "$is_detected" ] || (( SECONDS >= DETECT_TIMEOUT )); then
+            return 0
+        fi
+
+        sleep "$RETRY_DELAY"
+    done
+}
+
+
+main "$@"

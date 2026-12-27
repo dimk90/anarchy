@@ -28,6 +28,7 @@ AIRPLAY_NAME="${HOSTNAME%%.*}"
 # UxPlay takes this port and the next two, both TCP and UDP
 UXPLAY_PORT='7100'
 UXPLAY_DROPIN_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/uxplay.service.d"
+SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 # Fixed AirPlay pin, set by ask_airplay_pin
 AIRPLAY_PIN=''
 
@@ -123,6 +124,8 @@ install_file_access() {
     #
     # Install the GVfs backend that shows an iPhone or iPad connected by USB in
     # the file manager. usbmuxd comes as a dependency and is started by udev.
+    # GVfs lists only the app documents, so a udev rule and a user service
+    # mount the media storage when a device is connected.
     # Exits with status 1 on failure.
     #
     # Parameters:
@@ -134,6 +137,33 @@ install_file_access() {
     printf_section "Installing USB File Access\n"
 
     action_require_package 'gvfs-afc'
+
+    mkdir -p "${HOME}/.local/bin" "$SYSTEMD_USER_DIR"
+    assert $? "can't create ${HOME}/.local/bin or ${SYSTEMD_USER_DIR}"
+
+    action_install_file "${HOME}/.local/bin/mount-iphone-media"                      \
+                        'https://dimk90.github.io/anarchy/apple/mount-iphone-media'  \
+                        ''                                                           \
+                        '0755'
+    action_install_file "${SYSTEMD_USER_DIR}/mount-iphone-media.service" \
+                        'https://dimk90.github.io/anarchy/apple/mount-iphone-media.service'
+
+    action_run 'Reload systemd user units' 'systemctl --user daemon-reload' 'done'
+    assert $? 'systemd user daemon-reload failed'
+
+    action_install_file '/etc/udev/rules.d/90-iphone-media.rules'                      \
+                        'https://dimk90.github.io/anarchy/apple/90-iphone-media.rules' \
+                        "$(check_sudo)"
+
+    action_request_permission 'to reload udev rules'
+    action_run 'Reload udev rules' "$(check_sudo) udevadm control --reload" 'done'
+    assert $? "can't reload udev rules"
+
+    # The rule works from the next connection on, so cover a connected iPhone too.
+    # Don't wait, the service runs until the iPhone is unlocked and trusted.
+    action_run 'Start mount-iphone-media.service' \
+        'systemctl --user start --no-block mount-iphone-media.service' 'done'
+    assert $? "can't start mount-iphone-media.service"
 }
 
 
@@ -339,7 +369,7 @@ main() {
     ## Print usage hints
 
     if has_choice "$choices" 'usb file access'; then
-        printf_info "%b" 'to see iPhone files restart the file manager, connect the unlocked iPhone by USB and tap Trust'
+        printf_info "%b" "to see iPhone files restart the file manager, connect the unlocked iPhone by USB, tap Trust and open <name>'s iPhone"
     fi
 
     if has_choice "$choices" 'screen mirroring'; then

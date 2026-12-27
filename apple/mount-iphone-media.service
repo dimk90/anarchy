@@ -1,0 +1,8 @@
+# Started by 90-iphone-media.rules when an iPhone or iPad is connected.
+# Installed by configure-apple to ~/.config/systemd/user/.
+[Unit]
+Description=Mount iPhone media storage in GVfs
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/mount-iphone-media

@@ -297,15 +297,17 @@ on the first connection. Enables the `uxplay` user service, so UxPlay starts wit
 graphical session. Requires `yay` or `paru` (`install-aur`) and NetworkManager.
 
 **USB File Access** with `gvfs-afc`, which shows iPhone photos, videos and app documents
-in a file manager with GVfs support, such as Luciole.
+in a file manager with GVfs support, such as Luciole. GVfs doesn't list the photo storage
+itself, so a udev rule and the `mount-iphone-media` user service mount it on connection.
 
 Must be run as a non-root user:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-apple | bash
 ```
 
-For file access, connect the unlocked iPhone by USB, tap **Trust** and open it in
-the file manager.
+For file access, connect the unlocked iPhone by USB, tap **Trust** and open
+**\<name\>'s iPhone** in the file manager. The plain **iPhone** entry is the camera
+connection and may be empty.
 
 For mirroring, pick the hostname in Control Center → Screen Mirroring. UxPlay
 reads the IP address only at start, so restart it after switching to another network:

@@ -1,0 +1,4 @@
+# Start mount-iphone-media.service of the logged-in user when an iPhone or iPad
+# is connected. The device match is the same as in 39-usbmuxd.rules.
+# Installed by configure-apple to /etc/udev/rules.d/.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{PRODUCT}=="5ac/12[9a][0-9a-f]/*|5ac/8600/*", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="mount-iphone-media.service"
