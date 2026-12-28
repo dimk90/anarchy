@@ -49,6 +49,7 @@ HYPR_SETTINGS_PLUGIN='michael-retunzew/hyprland-settings'
 # Same as [wallpaper] directory in desktop/noctalia/config.toml
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+LUCIOLE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/luciole"
 MPV_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/mpv"
 IMV_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/imv"
 # imv-dir opens the whole folder, so the arrow keys move between its images
@@ -436,6 +437,28 @@ configure_ghostty() {
 }
 
 
+configure_luciole() {
+    #
+    # Install the Luciole settings.toml from the repo. Colors come from the Noctalia template,
+    # which configure_noctalia turns on. An existing file is backed up to .bakN.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_luciole
+    #
+    printf_section "Configuring Luciole\n"
+
+    mkdir -p "$LUCIOLE_DIR"
+    assert $? "can't create ${LUCIOLE_DIR}"
+
+    action_install_file "${LUCIOLE_DIR}/settings.toml" 'https://dimk90.github.io/anarchy/desktop/luciole/settings.toml'
+
+    return 0
+}
+
+
 configure_media() {
     #
     # Install the imv and mpv configs and key binds from the repo and make imv the default app
@@ -655,6 +678,7 @@ main() {
     configure_hyprland "$languages"
     has_choice "$choices" 'ghostty' && configure_ghostty
     configure_noctalia "$choices"
+    has_choice "$choices" 'file manager - luciole' && configure_luciole
     has_choice "$choices" 'pictures & video' && configure_media
     has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
     has_choice "$choices" 'greeter - noctalia' && configure_greeter

@@ -1,0 +1,10 @@
+schema_version = 1
+
+[browser]
+directories_first = true
+group_by = "none"
+hidden_last = false
+sort_by = "modified"
+sort_descending = false
+thumbnail_policy = "all"
+view_mode = "list"

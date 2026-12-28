@@ -65,6 +65,7 @@ Selection Menus section.
   - `hypr/`: Hyprland config (`hyprland.lua`), workspace bind helpers (`workspaces.lua`) and Noctalia integration (`shell.lua`, not `noctalia.lua`, which the Noctalia Hyprland color template owns). `hyprland.lua` also loads `languages.lua` (keyboard layouts), which `install-desktop` writes from the selected languages, and the user-owned `user.lua`, which is never installed, if they exist, and last `hyprland-settings.lua`, which the Hyprland Settings Noctalia plugin owns and `install-desktop` only creates empty
   - `noctalia/`: Noctalia Shell config (`config.toml`)
   - `ghostty/`: Ghostty config (`config.ghostty`) and its font include (`fonts.ghostty`)
+  - `luciole/`: Luciole file manager settings (`settings.toml`)
   - `imv/`: imv config (`config`) that binds `Esc` to quit and `Ctrl+E` to the Noctalia annotator
   - `mpv/`: mpv config (`mpv.conf`) and key binds (`input.conf`)
   - `fontconfig/`: fontconfig defaults (`50-iosevka.conf`)
