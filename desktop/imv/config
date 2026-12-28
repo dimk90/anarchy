@@ -1,0 +1,6 @@
+# The built-in binds stay on, this file only adds to them
+
+[binds]
+<Escape> = quit
+# Edit the current image in the Noctalia annotator
+<Ctrl+e> = exec noctalia msg annotate "$imv_current_file"

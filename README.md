@@ -254,10 +254,10 @@ curl -fsSL https://dimk90.github.io/anarchy/install-font | bash
 ### desktop ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
 Install and configure a [Hyprland](https://hypr.land/) desktop with Noctalia Shell.
-Optional items are selectable: Noto fonts, Ghostty, the Luciole file manager, GNOME Keyring,
-Noctalia Greeter, a VS Code color theme, and a keyboard layout switcher. Iosevka as the
-default font is offered when `install-font` has already installed it. Must be run as a
-non-root user:
+Optional items are selectable: Noto fonts, Ghostty, the Luciole file manager, `imv` and `mpv`
+for pictures and video, GNOME Keyring, Noctalia Greeter, a VS Code color theme, and a
+keyboard layout switcher. Iosevka as the default font is offered when `install-font` has
+already installed it. Must be run as a non-root user:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/install-desktop | bash
 ```

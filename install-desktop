@@ -49,6 +49,15 @@ HYPR_SETTINGS_PLUGIN='michael-retunzew/hyprland-settings'
 # Same as [wallpaper] directory in desktop/noctalia/config.toml
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+MPV_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/mpv"
+IMV_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/imv"
+# imv-dir opens the whole folder, so the arrow keys move between its images
+IMAGE_VIEWER='imv-dir.desktop'
+# Image types opened with IMAGE_VIEWER, a subset of MimeType in its desktop entry
+IMAGE_TYPES=(
+    'image/png' 'image/jpeg' 'image/webp' 'image/gif' 'image/bmp'
+    'image/tiff' 'image/svg+xml' 'image/heif' 'image/avif' 'image/jxl'
+)
 # System-wide, so root's fc-cache applies it too (see configure_fonts)
 FONTCONFIG_CONF='/etc/fonts/conf.d/50-iosevka.conf'
 
@@ -273,6 +282,13 @@ install_packages() {
     # Opened with SUPER + E (desktop/hypr/hyprland.lua)
     has_choice "$choices" 'file manager - luciole' && action_require_package 'luciole'
 
+    # xdg-utils has xdg-mime, which configure_media uses
+    if has_choice "$choices" 'pictures & video'; then
+        action_require_package 'imv'
+        action_require_package 'mpv'
+        action_require_package 'xdg-utils'
+    fi
+
     # noctalia-greeter pulls greetd as a dependency. polkit is its optional
     # dependency that authorizes appearance sync from Noctalia, and AccountsService
     # shows the avatar set in Noctalia on the login screen
@@ -415,6 +431,36 @@ configure_ghostty() {
     # Starts with graphical-session.target, which Hyprland activates, so the first window opens fast
     action_run 'Enable Ghostty user service' \
         'systemctl --user enable app-com.mitchellh.ghostty.service' 'done'
+
+    return 0
+}
+
+
+configure_media() {
+    #
+    # Install the imv and mpv configs and key binds from the repo and make imv the default app
+    # for images. Existing configs are backed up to .bakN.
+    # Video needs no default: mpv is the only video player installed here.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_media
+    #
+    printf_section "Configuring Pictures & Video\n"
+
+    mkdir -p "$IMV_DIR" "$MPV_DIR"
+    assert $? "can't create ${IMV_DIR} or ${MPV_DIR}"
+
+    # Binds Esc to quit and Ctrl+E to the Noctalia annotator
+    action_install_file "${IMV_DIR}/config" 'https://dimk90.github.io/anarchy/desktop/imv/config'
+    action_install_file "${MPV_DIR}/mpv.conf" 'https://dimk90.github.io/anarchy/desktop/mpv/mpv.conf'
+    action_install_file "${MPV_DIR}/input.conf" 'https://dimk90.github.io/anarchy/desktop/mpv/input.conf'
+
+    # Browsers also register image types and open them without an explicit default
+    action_run "Set default image viewer to ${STYLE_CLR}imv" \
+        "xdg-mime default '${IMAGE_VIEWER}' ${IMAGE_TYPES[*]}" 'done'
 
     return 0
 }
@@ -581,11 +627,11 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode' 'Language Switcher')
-    local selected='Noto Fonts,Ghostty,File Manager - Luciole,GNOME Keyring,Greeter - Noctalia,Theme - VSCode'
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode' 'Language Switcher')
+    local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Theme - VSCode'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,File Manager - Luciole,GNOME Keyring,Greeter - Noctalia,Theme - VSCode,Iosevka Fonts'
+        selected='Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Theme - VSCode,Iosevka Fonts'
     fi
 
     # Off by default, a re-run keeps it on while languages.lua exists
@@ -609,6 +655,7 @@ main() {
     configure_hyprland "$languages"
     has_choice "$choices" 'ghostty' && configure_ghostty
     configure_noctalia "$choices"
+    has_choice "$choices" 'pictures & video' && configure_media
     has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
     has_choice "$choices" 'greeter - noctalia' && configure_greeter
     has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
