@@ -201,6 +201,15 @@ action = "lock_and_suspend"
 enabled = true
 timeout = 900.0
 
+[hooks]
+# Power profile: performance on the charger, balanced on battery, power-saver below 10%.
+# A profile picked by hand stays until the next switch
+started = "~/.config/noctalia/hooks/power-profile.sh"
+battery_charging = "~/.config/noctalia/hooks/power-profile.sh"
+battery_plugged = "~/.config/noctalia/hooks/power-profile.sh"
+battery_discharging = "~/.config/noctalia/hooks/power-profile.sh"
+battery_percentage_changed = "~/.config/noctalia/hooks/power-profile.sh"
+
 [location]
 # Sunrise and sunset for the night light
 auto_locate = true
