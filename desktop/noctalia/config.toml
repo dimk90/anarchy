@@ -9,6 +9,9 @@ polkit_agent = true
 font_family = "Iosevka Text"
 lang = "en"
 
+[accessibility]
+font_scale = 1.15
+
 [shell.launcher]
 category_icons_only = true
 layout = "simple"
@@ -60,8 +63,8 @@ width = 800
 [bar.default]
 # Widgets with enabled = false below stay in the lanes, so they can be turned on in Settings
 start = ["cpu", "ram", "spacer_4", "wallhaven", "workspaces"]
-center = ["control-center", "clock", "spacer_2", "date"]
-end = ["tray", "audio_visualizer", "media", "notifications", "clipboard", "keyboard_layout", "group:g1", "volume", "brightness", "battery", "spacer_3", "session"]
+center = ["control-center", "notifications", "spacer_5", "clock", "spacer_2", "date"]
+end = ["tray", "audio_visualizer", "media", "clipboard", "keyboard_layout", "group:g1", "volume", "brightness", "battery", "spacer_3", "session"]
 margin_ends = 8
 widget_spacing = 8
 
@@ -103,7 +106,7 @@ capsule_padding = 8
 capsule_radius = 8
 
 [widget.date]
-format = "{:%d %B %Y}"
+format = "{:%a %d %B}"
 
 [widget.tray]
 capsule = true
@@ -118,9 +121,6 @@ left = "panel-toggle control-center media"
 middle = "none"
 
 [widget.media]
-enabled = false
-
-[widget.notifications]
 enabled = false
 
 [widget.clipboard]
@@ -166,6 +166,10 @@ type = "spacer"
 length = 16
 
 [widget.spacer_4]
+type = "spacer"
+length = 16
+
+[widget.spacer_5]
 type = "spacer"
 length = 16
 
