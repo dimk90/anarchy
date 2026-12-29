@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Arch White on Black
+Description=Arch Linux boot B&W splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/arch-white-on-black
+ScriptFile=/usr/share/plymouth/themes/arch-white-on-black/arch-white-on-black.script

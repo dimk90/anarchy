@@ -1,0 +1,88 @@
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+center_x = Window.GetX() + Window.GetWidth() / 2;
+
+# ---------------------------------------- Logo -----------------------------------------
+
+logo.original_image = Image("logo.png");
+logo.width = Window.GetWidth() * 0.10;
+logo.height = logo.width * logo.original_image.GetHeight() / logo.original_image.GetWidth();
+logo.image = logo.original_image.Scale(logo.width, logo.height);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetPosition(center_x - logo.width / 2, Window.GetY() + Window.GetHeight() * 0.35, 0);
+
+# ------------------------------------- Progress Bar ------------------------------------
+
+bar_y = Window.GetY() + Window.GetHeight() * 0.6;
+
+progress_bar.original_image = Image("progress_bar.png");
+progress_bar.sprite = Sprite();
+progress_bar.sprite.SetPosition(center_x - progress_bar.original_image.GetWidth() / 2, bar_y - progress_bar.original_image.GetHeight() / 2, 2);
+
+fun progress_callback (duration, progress) {
+  width = Math.Int(progress_bar.original_image.GetWidth() * progress);
+  if (width > 0 && progress_bar.width != width) {
+    progress_bar.width = width;
+    progress_bar.image = progress_bar.original_image.Scale(width, progress_bar.original_image.GetHeight());
+    progress_bar.sprite.SetImage(progress_bar.image);
+  }
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# ----------------------------------- Passphrase Prompt ---------------------------------
+
+# Takes the place of the progress bar while LUKS waits for input
+BULLET_STEP = 14;
+MAX_BULLETS = 20; # as many as fit in entry.png
+
+fun setup_dialog () {
+  global.dialog.entry.image = Image("entry.png");
+  dialog.entry.sprite = Sprite(dialog.entry.image);
+  dialog.entry.sprite.SetPosition(center_x - dialog.entry.image.GetWidth() / 2, bar_y - dialog.entry.image.GetHeight() / 2, 10);
+
+  dialog.prompt.sprite = Sprite();
+
+  bullet_image = Image("bullet.png");
+  first_x = center_x - (BULLET_STEP * (MAX_BULLETS - 1) + bullet_image.GetWidth()) / 2;
+  for (i = 0; i < MAX_BULLETS; i++) {
+    dialog.bullets[i] = Sprite(bullet_image);
+    dialog.bullets[i].SetPosition(first_x + i * BULLET_STEP, bar_y - bullet_image.GetHeight() / 2, 11);
+  }
+}
+
+fun show_password_callback (prompt, bullet_count) {
+  if (!global.dialog)
+    setup_dialog();
+
+  progress_bar.sprite.SetOpacity(0);
+  dialog.entry.sprite.SetOpacity(1);
+
+  prompt_image = Image.Text(prompt, 1, 1, 1);
+  dialog.prompt.sprite.SetImage(prompt_image);
+  dialog.prompt.sprite.SetPosition(center_x - prompt_image.GetWidth() / 2, bar_y + dialog.entry.image.GetHeight(), 10);
+  dialog.prompt.sprite.SetOpacity(1);
+
+  for (i = 0; i < MAX_BULLETS; i++) {
+    if (i < bullet_count)
+      dialog.bullets[i].SetOpacity(1);
+    else
+      dialog.bullets[i].SetOpacity(0);
+  }
+}
+
+Plymouth.SetDisplayPasswordFunction(show_password_callback);
+
+fun show_normal_callback () {
+  progress_bar.sprite.SetOpacity(1);
+
+  if (global.dialog) {
+    dialog.entry.sprite.SetOpacity(0);
+    dialog.prompt.sprite.SetOpacity(0);
+    for (i = 0; i < MAX_BULLETS; i++)
+      dialog.bullets[i].SetOpacity(0);
+  }
+}
+
+Plymouth.SetDisplayNormalFunction(show_normal_callback);

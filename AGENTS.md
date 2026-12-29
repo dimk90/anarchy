@@ -70,6 +70,7 @@ Selection Menus section.
   - `mpv/`: mpv config (`mpv.conf`) and key binds (`input.conf`)
   - `fontconfig/`: fontconfig defaults (`50-iosevka.conf`)
   - `greetd/`: greetd systemd drop-in that hides the VT 7 cursor (`hide-cursor.conf`)
+  - `plymouth/`: Plymouth theme (`arch-white-on-black/`) with a LUKS passphrase prompt, kept for manual install. `install-desktop` uses the default Plymouth theme instead
   - `wayland-sessions/`: Hyprland session for Noctalia Greeter that hides startup output (`hyprland.desktop`)
 - `doc/`: Step-by-step Arch install guides
   - `ALIASES.md` lists every alias, function and abbr the scripts install — update it when a script adds, changes or removes one

@@ -74,6 +74,12 @@ GREETD_DROPIN_DIR='/etc/systemd/system/greetd.service.d'
 # Noctalia Greeter reads sessions here before /usr/share, and no package owns it
 SESSIONS_DIR='/usr/local/share/wayland-sessions'
 
+export MKINITCPIO_CONF='/etc/mkinitcpio.conf'
+# Written by configure-boot and embedded in the UKI
+export CMDLINE_FILE='/etc/kernel/cmdline'
+# Written by configure-snapshots, its //Current entry repeats CMDLINE_FILE
+export LIMINE_CONF='/boot/limine.conf'
+
 
 ## Routines
 
@@ -227,6 +233,61 @@ write_languages() {
 }
 
 
+# shellcheck disable=SC2329
+add_plymouth_hook() {
+    #
+    # Add the plymouth hook after systemd in mkinitcpio.conf, which also puts it
+    # before sd-encrypt. Does nothing when the hook is already there.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   add_plymouth_hook || return 1
+    #
+    as_root grep -qE '^HOOKS=.*\bplymouth\b' "$MKINITCPIO_CONF" && return 0
+    as_root sed -i -E '/^HOOKS=/ s/\bsystemd\b/systemd plymouth/' "$MKINITCPIO_CONF" || return 1
+
+    # sed succeeds without a match, so check that the hook is in place
+    as_root grep -qE '^HOOKS=.*\bplymouth\b' "$MKINITCPIO_CONF"
+}
+
+
+# shellcheck disable=SC2329
+add_splash_params() {
+    #
+    # Add the missing quiet and splash kernel parameters to CMDLINE_FILE, or to
+    # the //Current entry of LIMINE_CONF. Snapshot entries stay unchanged.
+    #
+    # Parameters:
+    #   $1 - file - CMDLINE_FILE or LIMINE_CONF.
+    #
+    # Example:
+    #   add_splash_params "$CMDLINE_FILE"
+    #
+    local file="$1"
+
+    # The whole command line is on line 1 of CMDLINE_FILE. In LIMINE_CONF, take
+    # the lines between //Current and the next entry of depth 1 or 2.
+    local range='1' line_pattern='.'
+    if [ "$file" = "$LIMINE_CONF" ]; then
+        range='/^[[:space:]]*\/\/Current/,/^[[:space:]]*\/{1,2}[^/]/'
+        line_pattern='^[[:space:]]*kernel_cmdline:'
+    fi
+
+    local param
+    for param in quiet splash; do
+        as_root sed -i -E "${range} {
+            /${line_pattern}/ {
+                /[[:space:]]${param}([[:space:]]|\$)/! s/[[:space:]]*\$/ ${param}/
+            }
+        }" "$file" || return 1
+    done
+
+    return 0
+}
+
+
 verify_display_manager() {
     #
     # Check that no display manager other than greetd is enabled, because two
@@ -238,8 +299,6 @@ verify_display_manager() {
     # Example:
     #   verify_display_manager || exit 1
     #
-    printf_section "Verifying Prerequisites\n"
-
     # Enabling a display manager links its unit to this alias
     local dm_link='/etc/systemd/system/display-manager.service'
     local dm_unit=''
@@ -250,6 +309,37 @@ verify_display_manager() {
                     "${dm_unit:-none}"                                        \
                     "$dm_unit"; then
         printf_error "disable %s first: sudo systemctl disable %s\n" "$dm_unit" "$dm_unit"
+        return 1
+    fi
+
+    return 0
+}
+
+
+verify_boot_setup() {
+    #
+    # Check that the boot files Plymouth needs come from configure-boot:
+    # the kernel command line and the systemd hook of mkinitcpio.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   verify_boot_setup || exit 1
+    #
+    if ! action_run "Kernel cmdline ${STYLE_CLR}${CMDLINE_FILE}" \
+                    "[ -s '$CMDLINE_FILE' ]"                     \
+                    'present'                                    \
+                    'missing'; then
+        printf_error "Plymouth needs %s - run configure-boot first\n" "$CMDLINE_FILE"
+        return 1
+    fi
+
+    if ! action_run "Hook systemd in ${STYLE_CLR}${MKINITCPIO_CONF}"         \
+                    "grep -qE '^HOOKS=.*\bsystemd\b' '$MKINITCPIO_CONF'"     \
+                    'present'                                                \
+                    'missing'; then
+        printf_error "Plymouth needs the systemd hook - run configure-boot first\n"
         return 1
     fi
 
@@ -298,6 +388,8 @@ install_packages() {
         action_require_package 'polkit'
         action_require_package 'accountsservice'
     fi
+
+    has_choice "$choices" 'plymouth' && action_require_package 'plymouth'
 
     # Secret Service for apps that store passwords and tokens, like browsers and git-credential-libsecret
     if has_choice "$choices" 'gnome keyring'; then
@@ -639,6 +731,47 @@ configure_greeter() {
 }
 
 
+configure_plymouth() {
+    #
+    # Turn on the Plymouth splash screen with its default theme and rebuild the
+    # UKI and the initramfs. When Limine boots snapshots, also update
+    # its //Current entry, then run limine-snapper-sync, which refreshes the file
+    # hashes and the config checksum that Limine checks under Secure Boot.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_plymouth
+    #
+    printf_section "Configuring Plymouth\n"
+
+    action_request_permission 'to configure Plymouth'
+
+    export -f add_plymouth_hook add_splash_params
+    action_run "Add plymouth hook to ${STYLE_CLR}${MKINITCPIO_CONF}" 'add_plymouth_hook' 'done'
+    assert $? "can't add the plymouth hook to ${MKINITCPIO_CONF}"
+
+    action_run "Add quiet splash to ${STYLE_CLR}${CMDLINE_FILE}" "add_splash_params '${CMDLINE_FILE}'" 'done'
+    assert $? "can't update ${CMDLINE_FILE}"
+
+    action_run "Run ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" 'mkinitcpio -P')" \
+        'as_root mkinitcpio -P' 'done'
+    assert $? 'mkinitcpio failed - fix it before the next reboot'
+
+    # /boot is readable only by root
+    if as_root test -f "$LIMINE_CONF" && is_command_available 'limine-snapper-sync'; then
+        action_run "Add quiet splash to ${STYLE_CLR}${LIMINE_CONF}" "add_splash_params '${LIMINE_CONF}'" 'done'
+        assert $? "can't update ${LIMINE_CONF}"
+
+        action_run "Run ${STYLE_CLR}limine-snapper-sync" 'as_root limine-snapper-sync' 'done'
+        assert $? 'limine-snapper-sync failed - run it again before the next reboot'
+    fi
+
+    return 0
+}
+
+
 main() {
 
     ## Refuse to run as root
@@ -656,7 +789,7 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode' 'Language Switcher')
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode' 'Language Switcher' 'Plymouth')
     local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Theme - VSCode'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
@@ -665,6 +798,10 @@ main() {
 
     # Off by default, a re-run keeps it on while languages.lua exists
     [ -f "$LANGUAGES_CONF" ] && selected+=',Language Switcher'
+
+    # Off by default, because it changes the boot setup. A re-run keeps it on
+    # while the hook is in mkinitcpio.conf.
+    grep -qs '^HOOKS=.*\bplymouth\b' "$MKINITCPIO_CONF" && selected+=',Plymouth'
 
     local choices
     choices=$(action_choose_items --selected "$selected" 'Confirm Optional Items' "${items[@]}") || return 0
@@ -676,7 +813,11 @@ main() {
 
     ## Check prerequisites
 
-    has_choice "$choices" 'greeter - noctalia' && { verify_display_manager || exit 1; }
+    if has_choice "$choices" 'greeter - noctalia\|plymouth'; then
+        printf_section "Verifying Prerequisites\n"
+        has_choice "$choices" 'greeter - noctalia' && { verify_display_manager || exit 1; }
+        has_choice "$choices" 'plymouth' && { verify_boot_setup || exit 1; }
+    fi
 
     ## Install and configure
 
@@ -689,6 +830,8 @@ main() {
     has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
     has_choice "$choices" 'greeter - noctalia' && configure_greeter
     has_choice "$choices" 'iosevka fonts' && configure_fonts "$choices"
+    # Last, because the initramfs hook copies the default fonts
+    has_choice "$choices" 'plymouth' && configure_plymouth
 
     if has_choice "$choices" 'greeter - noctalia'; then
         printf_info "%b\n" 'reboot to start the desktop from Noctalia Greeter'
