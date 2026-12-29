@@ -51,6 +51,7 @@ All printers emit a leading bullet + faint title. Mirror this structure — don'
 | `printf_warning "msg\n"` | `[WARNING]` (yellow) | Recoverable issue |
 | `printf_error "msg\n"` | `[ERROR]` (red) | Fatal — usually right before exit |
 | `printf_info "msg\n"` | `[INFO]` (blue) | Bookkeeping note |
+| `printf_message_list type "msg" [type "msg" ...]` | by type: `info`, `warning`, `error` | Several closing messages as one block, one per line. Takes plain messages and adds each `\n` itself. Returns 1 on an unknown type or a type without a message |
 | `prefix_printf "$prefix" "title" [args...]` | custom | Used internally; handy for building gum `--header` strings |
 | `bullet_section` / `bullet_action` / `bullet_warning` / `bullet_error` / `bullet_info` | — | Echo just the bullet, for embedding in a manual `printf` |
 

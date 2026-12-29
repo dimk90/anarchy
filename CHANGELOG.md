@@ -2,6 +2,12 @@
 
 Versions track `COMMON_VERSION` in `common`; every entry ships as soon as it lands on `main`.
 
+## `[v2.24]` - 29.12.2026
+
+### New
+* Add `printf_message_list` to print closing info, warning and error messages without blank lines between them.
+
+
 ## `[v2.23]` - 25.12.2026
 
 ### New

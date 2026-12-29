@@ -1,6 +1,6 @@
 #!/bin/bash
 
-export COMMON_VERSION='2.23'
+export COMMON_VERSION='2.24'
 
 
 ## Colors
@@ -434,6 +434,56 @@ printf_info() {
     local title="$1"
     echo
     prefix_printf "$(bullet_info)" "${title}" "${@:2}"
+}
+
+
+printf_message_list() {
+    #
+    # Print several info, warning and error messages as one block, each on its
+    # own line with the prefix of its type. One leading blank line separates
+    # the block from the flow above, so like printf_info it is meant for script
+    # terminus only. Prints nothing when called without arguments.
+    #
+    # Parameters:
+    #   $@ - type and message pairs:
+    #          type     info, warning or error
+    #          message  plain message, not a format string. The trailing
+    #                   newline is added to each one.
+    #
+    # Returns 1 on an unknown type or a type without a message.
+    #
+    # Example:
+    #   printf_message_list warning 'back up the keys' info 'reboot to finish'
+    #
+    [ "$#" -eq 0 ] && return 0
+
+    if (( $# % 2 != 0 )); then
+        printf_error "%b\n" 'printf_message_list: expected type and message pairs'
+        return 1
+    fi
+
+    echo
+
+    local type message bullet
+    while [ "$#" -gt 0 ]; do
+        type="$1"
+        message="$2"
+        shift 2
+
+        case "$type" in
+            info)    bullet=$(bullet_info) ;;
+            warning) bullet=$(bullet_warning) ;;
+            error)   bullet=$(bullet_error) ;;
+            *)
+                printf_error "printf_message_list: unknown message type '%s'\n" "$type"
+                return 1
+                ;;
+        esac
+
+        prefix_printf "$bullet" '%b\n' "$message"
+    done
+
+    return 0
 }
 
 
@@ -1838,6 +1888,7 @@ export -f printf_action
 export -f printf_warning
 export -f printf_error
 export -f printf_info
+export -f printf_message_list
 
 # Input
 export -f ask_yn
