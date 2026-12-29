@@ -565,7 +565,7 @@ configure_noctalia() {
         assert $? "can't remove ${NOCTALIA_POWER_PROFILE}"
     fi
 
-    if has_choice "$choices" 'theme - vscode'; then
+    if has_choice "$choices" 'palette sync - vscode'; then
         install_vscode_template
     elif [ -f "$NOCTALIA_VSCODE" ]; then
         action_run "Remove ${STYLE_CLR}${NOCTALIA_VSCODE}" "rm '${NOCTALIA_VSCODE}'" 'done'
@@ -913,18 +913,15 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Theme - VSCode' 'Language Switcher' 'Automatic Power Profiles' 'Plymouth')
-    local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Plymouth'
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Palette Sync - VSCode' 'Language Switcher' 'Automatic Power Profiles' 'Plymouth')
+    local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Plymouth'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Plymouth,Iosevka Fonts'
+        selected='Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Plymouth,Iosevka Fonts'
     fi
 
     # Off by default, a re-run keeps it on while languages.lua exists
     [ -f "$LANGUAGES_CONF" ] && selected+=',Language Switcher'
-
-    # Off by default, a re-run keeps it on while vscode.toml exists
-    [ -f "$NOCTALIA_VSCODE" ] && selected+=',Theme - VSCode'
 
     is_laptop && selected+=',Automatic Power Profiles'
 
@@ -970,7 +967,7 @@ main() {
     tips+=(info 'press SUPER + F1 to see all keybinds')
     [ -n "$languages" ] && tips+=(info 'press Caps Lock to switch the keyboard layout')
 
-    if has_choice "$choices" 'theme - vscode'; then
+    if has_choice "$choices" 'palette sync - vscode'; then
         if grep -q '// noctalia-begin' "$VSCODE_SETTINGS" 2> /dev/null; then
             tips+=(info 'pick any dark color theme in VS Code, Noctalia changes only its backgrounds')
         else
