@@ -5,7 +5,7 @@
 #   on battery            balanced
 #   on battery below 10%  power-saver
 #
-# Run by the [hooks] in config.toml.
+# Run by the [hooks] in power-profile.toml.
 # Installed by install-desktop to ~/.config/noctalia/hooks/.
 
 set -o nounset

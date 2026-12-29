@@ -1,0 +1,11 @@
+# Noctalia power profile hooks, installed to ~/.config/noctalia/power-profile.toml by install-desktop
+# Noctalia merges every *.toml in that directory, so removing this file turns the hooks off
+
+[hooks]
+# Power profile: performance on the charger, balanced on battery, power-saver below 10%.
+# A profile picked by hand stays until the next switch
+started = "~/.config/noctalia/hooks/power-profile.sh"
+battery_charging = "~/.config/noctalia/hooks/power-profile.sh"
+battery_plugged = "~/.config/noctalia/hooks/power-profile.sh"
+battery_discharging = "~/.config/noctalia/hooks/power-profile.sh"
+battery_percentage_changed = "~/.config/noctalia/hooks/power-profile.sh"
