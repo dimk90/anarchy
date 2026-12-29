@@ -1174,8 +1174,9 @@ main() {
     ## Closing tips
 
     if [ "$WANT_ROOT" = true ]; then
-        printf_info "%b\n" 'reboot to confirm the Limine menu, then run pacman -Syu to trigger the first snapshot pair'
-        printf_info "%b\n" 'after the first sync: grep -i resume /boot/limine.conf - every snapshot cmdline needs noresume, resume= only on //Current'
+        printf_message_list \
+            info 'reboot to confirm the Limine menu, then run pacman -Syu to trigger the first snapshot pair' \
+            info 'after the first sync: grep -i resume /boot/limine.conf - every snapshot cmdline needs noresume, resume= only on //Current'
     else
         printf_info "%b\n" 'home snapshots are timeline-driven - list them with snapper -c home list'
     fi

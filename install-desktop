@@ -833,24 +833,29 @@ main() {
     # Last, because the initramfs hook copies the default fonts
     has_choice "$choices" 'plymouth' && configure_plymouth
 
+    ## Closing tips
+
+    local tips=()
     if has_choice "$choices" 'greeter - noctalia'; then
-        printf_info "%b\n" 'reboot to start the desktop from Noctalia Greeter'
+        tips+=(info 'reboot to start the desktop from Noctalia Greeter')
     else
-        printf_info "%b\n" 'run start-hyprland to start the desktop'
+        tips+=(info 'run start-hyprland to start the desktop')
     fi
 
-    printf_info "%b\n" 'press SUPER + F1 to see all keybinds'
-    [ -n "$languages" ] && printf_info "%b\n" 'press Caps Lock to switch the keyboard layout'
+    tips+=(info 'press SUPER + F1 to see all keybinds')
+    [ -n "$languages" ] && tips+=(info 'press Caps Lock to switch the keyboard layout')
 
     # The template only rewrites the theme file inside the extension
     if has_choice "$choices" 'theme - vscode'; then
-        printf_info "%b\n" 'in VS Code install the NoctaliaTheme extension (noctalia.noctaliatheme)'
-        printf_info "%b\n" 'and pick NoctaliaTheme in Preferences: Color Theme'
+        tips+=(info 'in VS Code install the NoctaliaTheme extension (noctalia.noctaliatheme)')
+        tips+=(info 'and pick NoctaliaTheme in Preferences: Color Theme')
     fi
 
     if [ ! -f "${HYPR_DIR}/user.lua" ]; then
-        printf_info "%b\n" "put machine-specific Hyprland settings (e.g. monitors) in ${HYPR_DIR}/user.lua"
+        tips+=(info "put machine-specific Hyprland settings (e.g. monitors) in ${HYPR_DIR}/user.lua")
     fi
+
+    printf_message_list "${tips[@]}"
 
     return 0
 }

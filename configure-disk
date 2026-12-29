@@ -514,9 +514,9 @@ main() {
     # Verify that disk is SSD (mount options below are tuned for non-rotational media)
     export -f is_disk_ssd
     if ! action_run 'Checking media type' "is_disk_ssd ${disk}" 'SSD' 'HDD'; then
-        printf_error "disk ${STYLE_CLR}%b${STYLE_DIM} is not an SSD\n"  \
-            "$(gum style --bold --foreground "$GUM_YELLOW" "$disk")"
-        printf_info "%b\n" 'btrfs mount options (ssd, commit=120) are tuned for non-rotational media'
+        printf_message_list \
+            error "disk ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "$disk")${STYLE_DIM} is not an SSD" \
+            info  'btrfs mount options (ssd, commit=120) are tuned for non-rotational media'
         exit 1
     fi
 

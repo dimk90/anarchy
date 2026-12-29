@@ -248,10 +248,9 @@ discard_device() {
     fi
 
     # blkdiscard failed — likely controller doesn't support whole-device TRIM.
-    printf_warning "%b\n" "blkdiscard not supported on this device"
-    printf_info "%b %b\n" \
-        "fallback (slow):" \
-        "${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "dd if=/dev/zero of=$disk bs=1M status=progress")"
+    printf_message_list \
+        warning 'blkdiscard not supported on this device' \
+        info    "fallback (slow): ${STYLE_CLR}$(gum style --bold --foreground "$GUM_YELLOW" "dd if=/dev/zero of=$disk bs=1M status=progress")"
     echo
     return 1
 }

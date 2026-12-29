@@ -368,16 +368,17 @@ main() {
 
     ## Print usage hints
 
+    local tips=()
     if has_choice "$choices" 'usb file access'; then
-        printf_info "%b" "to see iPhone files restart the file manager, connect the unlocked iPhone by USB, tap Trust and open <name>'s iPhone"
+        tips+=(info "to see iPhone files restart the file manager, connect the unlocked iPhone by USB, tap Trust and open <name>'s iPhone")
     fi
 
     if has_choice "$choices" 'screen mirroring'; then
-        printf_info "%b" "on the iPhone open Control Center → Screen Mirroring → ${AIRPLAY_NAME} and enter the pin"
-        printf_info "%b" 'after switching to another network run: systemctl --user restart uxplay'
+        tips+=(info "on the iPhone open Control Center → Screen Mirroring → ${AIRPLAY_NAME} and enter the pin")
+        tips+=(info 'after switching to another network run: systemctl --user restart uxplay')
     fi
 
-    echo
+    printf_message_list "${tips[@]}"
 
     return 0
 }

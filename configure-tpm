@@ -538,9 +538,10 @@ run_secureboot_stage() {
     set_up_limine
     verify_signatures
 
-    printf_warning "back up ${SBCTL_KEYS_DIR} to offline storage - without it nothing new can be signed\n"
-    printf_info "reboot, enable Secure Boot in the firmware setup, then re-run configure-tpm\n"
-    prefix_printf "$(bullet_info)" "Framework: reboot → F2 → Administer Secure Boot → Enforce Secure Boot → Enabled\n"
+    printf_message_list \
+        warning "back up ${SBCTL_KEYS_DIR} to offline storage - without it nothing new can be signed" \
+        info    'reboot, enable Secure Boot in the firmware setup, then re-run configure-tpm' \
+        info    'Framework: reboot → F2 → Administer Secure Boot → Enforce Secure Boot → Enabled'
 }
 
 
@@ -772,8 +773,9 @@ run_tpm_stage() {
     rebuild_uki
     enroll_luks_keys
 
-    printf_warning "back up ${PCR_PRIVATE_KEY} offline - it can sign any PCR 11 value\n"
-    printf_info "reboot - the UKI and Limine → UKI must unlock without a passphrase, a snapshot must still ask for it\n"
+    printf_message_list \
+        warning "back up ${PCR_PRIVATE_KEY} offline - it can sign any PCR 11 value" \
+        info    'reboot - the UKI and Limine → UKI must unlock without a passphrase, a snapshot must still ask for it'
 }
 
 
@@ -800,8 +802,9 @@ main() {
 
     case "$STAGE" in
         setup)
-            printf_info "put the firmware in Secure Boot Setup Mode (erase the keys), then re-run configure-tpm\n"
-            prefix_printf "$(bullet_info)" "Framework: reboot → F2 → Administer Secure Boot → Erase all Secure Boot Settings → Enabled\n"
+            printf_message_list \
+                info 'put the firmware in Secure Boot Setup Mode (erase the keys), then re-run configure-tpm' \
+                info 'Framework: reboot → F2 → Administer Secure Boot → Erase all Secure Boot Settings → Enabled'
             ;;
         secureboot) run_secureboot_stage ;;
         tpm)        run_tpm_stage ;;
