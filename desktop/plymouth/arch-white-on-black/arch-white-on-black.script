@@ -37,7 +37,7 @@ Plymouth.SetBootProgressFunction(progress_callback);
 # ----------------------------------- Passphrase Prompt ---------------------------------
 
 # Takes the place of the progress bar while LUKS waits for input
-MAX_BULLETS = 11; # as many as fit in entry.png
+MAX_BULLETS = 8; # as many as fit in entry.png next to the lock
 DISK_PROMPT = "Please enter passphrase"; # start of the systemd-cryptsetup prompt
 
 fun setup_dialog () {
@@ -54,7 +54,7 @@ fun setup_dialog () {
   bullet_size = 16 * scale;
   bullet_step = 26 * scale;
   bullet_image = Image("bullet.png").Scale(bullet_size, bullet_size);
-  first_x = center_x - (bullet_step * (MAX_BULLETS - 1) + bullet_size) / 2;
+  first_x = center_x - dialog.entry.width / 2 + 67 * scale; # after the lock in entry.png
   for (i = 0; i < MAX_BULLETS; i++) {
     dialog.bullets[i] = Sprite(bullet_image);
     dialog.bullets[i].SetPosition(first_x + i * bullet_step, bar_y - bullet_size / 2, 11);
