@@ -4,14 +4,20 @@
 a LUKS passphrase prompt. No script installs it: `install-desktop` sets up Plymouth with
 its default theme.
 
+| Loading | Passphrase |
+|---|---|
+| ![Loading](arch-white-on-black/preview-loading.gif) | ![Passphrase](arch-white-on-black/preview-passphrase.png) |
+
 ## Install
 
 Needs the `plymouth` package. Run from the repo root, also after every change to the theme:
 
 ```bash
-sudo install -Dm644 -t /usr/share/plymouth/themes/arch-white-on-black desktop/plymouth/arch-white-on-black/*
+sudo install -Dm644 -t /usr/share/plymouth/themes/arch-white-on-black desktop/plymouth/arch-white-on-black/{arch-white-on-black.*,logo.png,progress_bar.png,entry.png,bullet.png}
 sudo plymouth-set-default-theme arch-white-on-black
 ```
+
+The `preview-*` images are left out, because the whole theme directory goes into the initramfs.
 
 This is enough for the preview. The boot screen uses the copy in the initramfs, so it changes
 only after the next rebuild, with `sudo mkinitcpio -P` or a kernel update. With Limine

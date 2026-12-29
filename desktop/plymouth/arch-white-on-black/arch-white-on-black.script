@@ -8,6 +8,7 @@ center_x = Window.GetX() + Window.GetWidth() / 2;
 logo.original_image = Image("logo.png");
 logo.width = Window.GetWidth() * 0.10;
 logo.height = logo.width * logo.original_image.GetHeight() / logo.original_image.GetWidth();
+logo.visible_width = logo.width * 0.92; # without the transparent margins
 logo.image = logo.original_image.Scale(logo.width, logo.height);
 logo.sprite = Sprite(logo.image);
 logo.sprite.SetPosition(center_x - logo.width / 2, Window.GetY() + Window.GetHeight() * 0.35, 0);
@@ -17,14 +18,16 @@ logo.sprite.SetPosition(center_x - logo.width / 2, Window.GetY() + Window.GetHei
 bar_y = Window.GetY() + Window.GetHeight() * 0.6;
 
 progress_bar.original_image = Image("progress_bar.png");
+progress_bar.full_width = logo.visible_width * 0.8;
+progress_bar.height = progress_bar.full_width * progress_bar.original_image.GetHeight() / progress_bar.original_image.GetWidth();
 progress_bar.sprite = Sprite();
-progress_bar.sprite.SetPosition(center_x - progress_bar.original_image.GetWidth() / 2, bar_y - progress_bar.original_image.GetHeight() / 2, 2);
+progress_bar.sprite.SetPosition(center_x - progress_bar.full_width / 2, bar_y - progress_bar.height / 2, 2);
 
 fun progress_callback (duration, progress) {
-  width = Math.Int(progress_bar.original_image.GetWidth() * progress);
+  width = Math.Int(progress_bar.full_width * progress);
   if (width > 0 && progress_bar.width != width) {
     progress_bar.width = width;
-    progress_bar.image = progress_bar.original_image.Scale(width, progress_bar.original_image.GetHeight());
+    progress_bar.image = progress_bar.original_image.Scale(width, progress_bar.height);
     progress_bar.sprite.SetImage(progress_bar.image);
   }
 }
@@ -34,21 +37,27 @@ Plymouth.SetBootProgressFunction(progress_callback);
 # ----------------------------------- Passphrase Prompt ---------------------------------
 
 # Takes the place of the progress bar while LUKS waits for input
-BULLET_STEP = 14;
-MAX_BULLETS = 20; # as many as fit in entry.png
+MAX_BULLETS = 11; # as many as fit in entry.png
+DISK_PROMPT = "Please enter passphrase"; # start of the systemd-cryptsetup prompt
 
 fun setup_dialog () {
-  global.dialog.entry.image = Image("entry.png");
+  entry_image = Image("entry.png");
+  scale = logo.visible_width / entry_image.GetWidth();
+  global.dialog.entry.width = entry_image.GetWidth() * scale;
+  dialog.entry.height = entry_image.GetHeight() * scale;
+  dialog.entry.image = entry_image.Scale(dialog.entry.width, dialog.entry.height);
   dialog.entry.sprite = Sprite(dialog.entry.image);
-  dialog.entry.sprite.SetPosition(center_x - dialog.entry.image.GetWidth() / 2, bar_y - dialog.entry.image.GetHeight() / 2, 10);
+  dialog.entry.sprite.SetPosition(center_x - dialog.entry.width / 2, bar_y - dialog.entry.height / 2, 10);
 
   dialog.prompt.sprite = Sprite();
 
-  bullet_image = Image("bullet.png");
-  first_x = center_x - (BULLET_STEP * (MAX_BULLETS - 1) + bullet_image.GetWidth()) / 2;
+  bullet_size = 16 * scale;
+  bullet_step = 26 * scale;
+  bullet_image = Image("bullet.png").Scale(bullet_size, bullet_size);
+  first_x = center_x - (bullet_step * (MAX_BULLETS - 1) + bullet_size) / 2;
   for (i = 0; i < MAX_BULLETS; i++) {
     dialog.bullets[i] = Sprite(bullet_image);
-    dialog.bullets[i].SetPosition(first_x + i * BULLET_STEP, bar_y - bullet_image.GetHeight() / 2, 11);
+    dialog.bullets[i].SetPosition(first_x + i * bullet_step, bar_y - bullet_size / 2, 11);
   }
 }
 
@@ -59,9 +68,13 @@ fun show_password_callback (prompt, bullet_count) {
   progress_bar.sprite.SetOpacity(0);
   dialog.entry.sprite.SetOpacity(1);
 
+  # Other prompts, like a TPM PIN, stay unchanged
+  if (String(prompt).SubString(0, 23) == DISK_PROMPT)
+    prompt = "Unlock encrypted disk";
+
   prompt_image = Image.Text(prompt, 1, 1, 1);
   dialog.prompt.sprite.SetImage(prompt_image);
-  dialog.prompt.sprite.SetPosition(center_x - prompt_image.GetWidth() / 2, bar_y + dialog.entry.image.GetHeight(), 10);
+  dialog.prompt.sprite.SetPosition(center_x - prompt_image.GetWidth() / 2, bar_y + dialog.entry.height, 10);
   dialog.prompt.sprite.SetOpacity(1);
 
   for (i = 0; i < MAX_BULLETS; i++) {
