@@ -1,0 +1,10 @@
+# Noctalia template for VS Code backgrounds, installed to ~/.config/noctalia/vscode.toml by install-desktop
+# Noctalia merges every *.toml in that directory, so removing this file turns the template off
+
+[theme.templates.user.vscode]
+# Only backgrounds and highlights, with the values of the NoctaliaTheme extension.
+# Syntax colors stay from the color theme selected in VS Code
+input_path = "$XDG_CONFIG_HOME/noctalia/templates/vscode-colors.jsonc"
+output_path = "$XDG_CACHE_HOME/noctalia/vscode-colors.jsonc"
+# Copies the rendered colors into settings.json
+post_hook = "~/.config/noctalia/hooks/vscode-colors.sh"
