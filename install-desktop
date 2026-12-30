@@ -44,6 +44,15 @@ export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
 NOCTALIA_POWER_PROFILE="${NOCTALIA_DIR}/power-profile.toml"
 # Template for VS Code backgrounds, runs hooks/vscode-colors.sh
 NOCTALIA_VSCODE="${NOCTALIA_DIR}/vscode.toml"
+# Template for LibreWolf colors, Noctalia sends them to the Pywalfox extension
+NOCTALIA_LIBREWOLF="${NOCTALIA_DIR}/librewolf.toml"
+# Pywalfox is installed by a policy. The merge script writes policies.json from
+# the packaged policies and overlay.json, the pacman hook runs it on every update
+LIBREWOLF_PACKAGED_POLICIES='/usr/lib/librewolf/distribution/policies.json'
+LIBREWOLF_POLICIES_DIR='/etc/librewolf/policies'
+LIBREWOLF_MERGE='/usr/local/bin/librewolf-policies-merge'
+PACMAN_HOOKS_DIR='/etc/pacman.d/hooks'
+LIBREWOLF_HOOK="${PACMAN_HOOKS_DIR}/librewolf-policies.hook"
 # hooks/vscode-colors.sh writes the same file
 export VSCODE_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User/settings.json"
 # Enabled in desktop/noctalia/config.toml, opened with SUPER + F1 (desktop/hypr/shell.lua)
@@ -466,6 +475,9 @@ install_packages() {
         is_package_installed 'power-profiles-daemon' || action_require_package 'tuned-ppd'
     fi
 
+    # Merges the LibreWolf policies
+    has_choice "$choices" 'palette sync - librewolf' && action_require_package 'jq'
+
     has_choice "$choices" 'plymouth' && action_require_package 'plymouth'
 
     # Secret Service for apps that store passwords and tokens, like browsers and git-credential-libsecret
@@ -530,7 +542,8 @@ configure_noctalia() {
     # Install the Noctalia config.toml from the repo and create the wallpaper
     # directory. Install the power profile hooks, or remove power-profile.toml when
     # automatic power profiles are not selected. Do the same with the template for
-    # VS Code backgrounds and vscode.toml. Settings changed in the Noctalia GUI go to
+    # VS Code backgrounds and vscode.toml, and with the template for LibreWolf colors
+    # and librewolf.toml. Settings changed in the Noctalia GUI go to
     # ~/.local/state/noctalia/settings.toml and win over config.toml.
     # Noctalia downloads the plugins enabled in config.toml when it starts, but a
     # running Noctalia only reloads the config, so enable the plugins over IPC.
@@ -570,6 +583,16 @@ configure_noctalia() {
     elif [ -f "$NOCTALIA_VSCODE" ]; then
         action_run "Remove ${STYLE_CLR}${NOCTALIA_VSCODE}" "rm '${NOCTALIA_VSCODE}'" 'done'
         assert $? "can't remove ${NOCTALIA_VSCODE}"
+    fi
+
+    if has_choice "$choices" 'palette sync - librewolf'; then
+        # The template before librewolf.toml, because a running Noctalia reloads the config at once
+        action_install_file "${NOCTALIA_DIR}/templates/librewolf-colors.json" \
+                            'https://dimk90.github.io/anarchy/desktop/noctalia/librewolf-colors.json'
+        action_install_file "$NOCTALIA_LIBREWOLF" 'https://dimk90.github.io/anarchy/desktop/noctalia/librewolf.toml'
+    elif [ -f "$NOCTALIA_LIBREWOLF" ]; then
+        action_run "Remove ${STYLE_CLR}${NOCTALIA_LIBREWOLF}" "rm '${NOCTALIA_LIBREWOLF}'" 'done'
+        assert $? "can't remove ${NOCTALIA_LIBREWOLF}"
     fi
 
     action_run "Create ${STYLE_CLR}${WALLPAPER_DIR}" "mkdir -p '${WALLPAPER_DIR}'" 'done'
@@ -627,6 +650,76 @@ install_vscode_template() {
 
     # Last, because a running Noctalia reloads the config at once
     action_install_file "$NOCTALIA_VSCODE" 'https://dimk90.github.io/anarchy/desktop/noctalia/vscode.toml'
+}
+
+
+configure_librewolf() {
+    #
+    # Install the Pywalfox extension in LibreWolf with a policy. Works before
+    # LibreWolf is installed, the pacman hook then merges the policies later.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_librewolf
+    #
+    printf_section "Configuring LibreWolf\n"
+
+    action_request_permission 'to configure LibreWolf policies'
+
+    as_root mkdir -p "$LIBREWOLF_POLICIES_DIR" "$PACMAN_HOOKS_DIR"
+    assert $? "can't create ${LIBREWOLF_POLICIES_DIR} or ${PACMAN_HOOKS_DIR}"
+
+    # Without the hook, policies.json was written by the user, and the merge replaces it
+    if [ ! -f "$LIBREWOLF_HOOK" ]; then
+        backup_file "${LIBREWOLF_POLICIES_DIR}/policies.json" "$(check_sudo)" > /dev/null
+        assert $? "can't back up ${LIBREWOLF_POLICIES_DIR}/policies.json"
+    fi
+
+    action_install_file "${LIBREWOLF_POLICIES_DIR}/overlay.json"                          \
+                        'https://dimk90.github.io/anarchy/desktop/librewolf/overlay.json' \
+                        "$(check_sudo)"
+    action_install_file "$LIBREWOLF_MERGE"                                                            \
+                        'https://dimk90.github.io/anarchy/desktop/librewolf/librewolf-policies-merge' \
+                        "$(check_sudo)"                                                               \
+                        '0755'
+    action_install_file "$LIBREWOLF_HOOK"                                                            \
+                        'https://dimk90.github.io/anarchy/desktop/librewolf/librewolf-policies.hook' \
+                        "$(check_sudo)"
+
+    if [ -f "$LIBREWOLF_PACKAGED_POLICIES" ]; then
+        action_run 'Merge LibreWolf policies' "$(check_sudo) '${LIBREWOLF_MERGE}'" 'done'
+        assert $? "can't merge LibreWolf policies"
+    fi
+
+    return 0
+}
+
+
+remove_librewolf_policies() {
+    #
+    # Remove the files installed by configure_librewolf, so LibreWolf uses its
+    # packaged policies again. Does nothing without the pacman hook, because
+    # policies.json then belongs to the user.
+    # Prints actions without a section header, main calls it after configure_noctalia.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   remove_librewolf_policies
+    #
+    [ -f "$LIBREWOLF_HOOK" ] || return 0
+
+    action_request_permission 'to remove LibreWolf policies'
+
+    # The hook goes last, so a failed removal is repeated on the next run
+    local files="'${LIBREWOLF_POLICIES_DIR}/policies.json' '${LIBREWOLF_POLICIES_DIR}/overlay.json' '${LIBREWOLF_MERGE}' '${LIBREWOLF_HOOK}'"
+    action_run 'Remove LibreWolf policies' "$(check_sudo) rm -f ${files}" 'done'
+    assert $? "can't remove LibreWolf policies"
+
+    return 0
 }
 
 
@@ -910,11 +1003,11 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Palette Sync - VSCode' 'Language Switcher' 'Automatic Power Profiles' 'Plymouth')
-    local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Plymouth'
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Palette Sync - VSCode' 'Palette Sync - LibreWolf' 'Language Switcher' 'Automatic Power Profiles' 'Plymouth')
+    local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Palette Sync - LibreWolf,Plymouth'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Plymouth,Iosevka Fonts'
+        selected='Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Palette Sync - LibreWolf,Plymouth,Iosevka Fonts'
     fi
 
     # Off by default, a re-run keeps it on while languages.lua exists
@@ -944,6 +1037,11 @@ main() {
     configure_hyprland "$languages"
     has_choice "$choices" 'ghostty' && configure_ghostty
     configure_noctalia "$choices"
+    if has_choice "$choices" 'palette sync - librewolf'; then
+        configure_librewolf
+    else
+        remove_librewolf_policies
+    fi
     has_choice "$choices" 'file manager - luciole' && configure_luciole
     has_choice "$choices" 'pictures & video' && configure_media
     has_choice "$choices" 'gnome keyring' && configure_keyring "$choices"
@@ -971,6 +1069,9 @@ main() {
             tips+=(warning "add // noctalia-begin and // noctalia-end lines to workbench.colorCustomizations in ${VSCODE_SETTINGS}")
         fi
     fi
+
+    has_choice "$choices" 'palette sync - librewolf' &&
+        tips+=(info 'restart LibreWolf to sync its colors, click Fetch in the Pywalfox extension if they do not change')
 
     if [ ! -f "${HYPR_DIR}/user.lua" ]; then
         tips+=(info "put machine-specific Hyprland settings (e.g. monitors) in ${HYPR_DIR}/user.lua")

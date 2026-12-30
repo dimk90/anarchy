@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/librewolf/distribution/policies.json
+
+[Action]
+Description = Merging LibreWolf policies...
+When = PostTransaction
+Exec = /usr/local/bin/librewolf-policies-merge
+Depends = jq

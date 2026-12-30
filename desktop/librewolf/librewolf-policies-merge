@@ -1,0 +1,21 @@
+#!/bin/bash
+#
+# Merge local LibreWolf policies over the packaged ones.
+#
+# LibreWolf ignores its packaged policies when a file exists in /etc,
+# so that file must contain both.
+#
+# Run by librewolf-policies.hook on every LibreWolf update.
+# Installed by install-desktop to /usr/local/bin/.
+
+set -euo pipefail
+
+
+readonly PACKAGED_POLICIES='/usr/lib/librewolf/distribution/policies.json'
+readonly POLICIES_DIR='/etc/librewolf/policies'
+readonly OVERLAY="$POLICIES_DIR/overlay.json"
+readonly MERGED_POLICIES="$POLICIES_DIR/policies.json"
+
+# Write to a temporary file first, so a failed merge keeps the working policies
+jq -s '.[0] * .[1]' "$PACKAGED_POLICIES" "$OVERLAY" > "$MERGED_POLICIES.tmp"
+mv "$MERGED_POLICIES.tmp" "$MERGED_POLICIES"

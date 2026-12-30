@@ -1,0 +1,10 @@
+{
+    "policies": {
+        "ExtensionSettings": {
+            "pywalfox@frewacom.org": {
+                "install_url": "https://addons.mozilla.org/firefox/downloads/latest/pywalfox@frewacom.org/latest.xpi",
+                "installation_mode": "normal_installed"
+            }
+        }
+    }
+}

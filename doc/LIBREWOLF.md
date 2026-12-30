@@ -27,6 +27,26 @@ defaultPref("browser.startup.page", 3);
 To check that the file is loaded, open `about:config` and search for the pref.
 Values set with `defaultPref()` are not shown in bold.
 
+## Policies
+
+`install-desktop` (**Palette Sync - LibreWolf**) installs the Pywalfox extension with a policy.
+Noctalia sends its colors to this extension.
+
+LibreWolf doesn't merge policy files. When `/etc/librewolf/policies/policies.json` exists, it ignores the packaged
+`/usr/lib/librewolf/distribution/policies.json`, which installs uBlock Origin and turns telemetry off.
+So `librewolf-policies-merge` writes the `/etc` file from the packaged one and `overlay.json`,
+and a pacman hook runs it on every LibreWolf update.
+
+To add a policy, edit `/etc/librewolf/policies/overlay.json` and merge again:
+
+```bash
+sudo librewolf-policies-merge
+```
+
+A re-run of `install-desktop` replaces `overlay.json` and keeps the old one as `.bakN`,
+or deletes it without a backup when the item is not selected.
+Check the result in `about:policies`.
+
 ## Stay Logged in to Selected Sites
 
 LibreWolf deletes cookies and site data when it closes.

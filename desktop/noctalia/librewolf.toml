@@ -1,0 +1,11 @@
+# Noctalia template for LibreWolf colors, installed to ~/.config/noctalia/librewolf.toml by install-desktop
+# Noctalia merges every *.toml in that directory, so removing this file turns the template off
+
+[theme.templates.user.librewolf]
+# A copy of the pywalfox community template. Noctalia downloads community templates
+# in the background, and the first apply fails when the download is not finished
+input_path = "$XDG_CONFIG_HOME/noctalia/templates/librewolf-colors.json"
+# The Pywalfox extension gets its colors from this path
+output_path = "$XDG_CACHE_HOME/wal/colors.json"
+# Built into Noctalia, sends the colors to the Pywalfox extension in running browsers
+post_action = "firefox-theme"
