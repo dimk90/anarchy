@@ -2,10 +2,6 @@
 # Replaced on every run, the previous file is kept as .bakN
 # Source: https://ghostty.org/docs/config
 
-# Colors from Noctalia, written to themes/noctalia by the Noctalia Ghostty template
-# The template leaves this line as is, so the file stays identical to the repo copy
-theme = noctalia
-
 font-size = 13.5
 
 # Padding in whole points as left,right and top,bottom
@@ -18,3 +14,6 @@ keybind = shift+insert=paste_from_clipboard
 
 # Fonts from install-desktop (Iosevka Fonts item), skipped when the file is missing
 config-file = ?fonts.ghostty
+
+# Neutral dark background, the other colors are the Ghostty defaults
+background = #1A1A1A

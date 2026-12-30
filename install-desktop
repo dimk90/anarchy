@@ -164,7 +164,7 @@ write_noctalia_templates() {
     #   $1 - builtin_ids - space-separated built-in template IDs.
     #
     # Example:
-    #   write_noctalia_templates 'hyprland ghostty'
+    #   write_noctalia_templates 'hyprland luciole'
     #
     local builtin_ids
     read -ra builtin_ids <<< "$1"
@@ -534,8 +534,8 @@ configure_noctalia() {
     # ~/.local/state/noctalia/settings.toml and win over config.toml.
     # Noctalia downloads the plugins enabled in config.toml when it starts, but a
     # running Noctalia only reloads the config, so enable the plugins over IPC.
-    # Turn on the color templates for Hyprland and the selected apps. Runs after
-    # configure_ghostty, because the Ghostty template fails without its config.
+    # Turn on the color templates for Hyprland and Luciole, if selected. Ghostty
+    # is left out on purpose, config.ghostty sets its own background.
     #
     # Parameters:
     #   $1 - choices - selection from action_choose_items.
@@ -576,7 +576,6 @@ configure_noctalia() {
 
     # hyprland writes border colors to hypr/noctalia.lua, which hyprland.lua applies
     local builtin=('hyprland')
-    has_choice "$choices" 'ghostty' && builtin+=('ghostty')
     has_choice "$choices" 'file manager - luciole' && builtin+=('luciole')
 
     export -f write_noctalia_templates
@@ -634,8 +633,7 @@ install_vscode_template() {
 configure_ghostty() {
     #
     # Install config.ghostty from the repo and enable the Ghostty user service.
-    # configure_noctalia turns on the Noctalia Ghostty template. An existing config is backed up to
-    # .bakN, so local edits survive in the backup.
+    # An existing config is backed up to .bakN, so local edits survive in the backup.
     #
     # Parameters:
     #   None.
@@ -648,7 +646,6 @@ configure_ghostty() {
     mkdir -p "$GHOSTTY_DIR"
     assert $? "can't create ${GHOSTTY_DIR}"
 
-    # Already has `theme = noctalia`, so the Noctalia template leaves it unchanged
     action_install_file "${GHOSTTY_DIR}/config.ghostty" 'https://dimk90.github.io/anarchy/desktop/ghostty/config.ghostty'
 
     # Starts with graphical-session.target, which Hyprland activates, so the first window opens fast
