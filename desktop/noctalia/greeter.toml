@@ -1,0 +1,12 @@
+# Noctalia Greeter config, installed to /var/lib/noctalia-greeter/greeter.toml by install-desktop
+# Only overrides are listed, the wallpaper image, colors and font come from the appearance sync (sync.toml)
+# Source: https://docs.noctalia.dev/greeter/configuration/
+
+[appearance]
+hide_logo = true
+scheme_selector_position = "hidden"
+
+[appearance.wallpaper]
+# Same values as the lock screen defaults (blur_intensity and tint_intensity in [lockscreen])
+blur = 0.5
+tint = 0.3

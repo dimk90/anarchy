@@ -1,0 +1,179 @@
+# Noctalia lock screen layout, the same on every monitor
+# Source: https://docs.noctalia.dev/noctalia/v5.8.0/lockscreen/widgets/
+#
+# Not a ready config: a Noctalia widget belongs to one monitor and has a fixed position, so
+# install-desktop writes ~/.config/noctalia/lockscreen.toml from this template. It repeats the part
+# below the marker line for each connected monitor and replaces:
+#   @OUTPUT@, @WIDTH@, @HEIGHT@   monitor name and its size in logical pixels
+#   cx = "center+0"               offset from left, center or right
+#   cy = "bottom-32"              offset from top, center or bottom
+#
+# Temporary solution, until Noctalia supports relative positions and widgets shared by all monitors:
+# https://github.com/noctalia-dev/noctalia/issues/4141
+# https://github.com/noctalia-dev/noctalia/issues/3450
+
+[lockscreen]
+transition = ["crt", "zoom"]
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+
+# --- repeated for each monitor ---
+
+[lockscreen_widgets.widget."lockscreen-login-box@@OUTPUT@"]
+type = "login_box"
+output = "@OUTPUT@"
+cx = "center+0"
+cy = "center+35"
+box_width = 384.0
+box_height = 70.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."lockscreen-login-box@@OUTPUT@".settings]
+layout = "compact"
+background_opacity = 0.95
+input_opacity = 0.99
+center_password_text = true
+show_password_reveal = false
+show_unlock_hint = false
+
+[lockscreen_widgets.widget."clock@@OUTPUT@"]
+type = "clock"
+output = "@OUTPUT@"
+cx = "center+0"
+cy = "center-193"
+box_width = 292.0
+box_height = 139.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."clock@@OUTPUT@".settings]
+background = false
+background_padding = 0
+center_text = true
+
+[lockscreen_widgets.widget."date@@OUTPUT@"]
+type = "clock"
+output = "@OUTPUT@"
+cx = "center+0"
+cy = "center-120"
+box_width = 288.0
+box_height = 32.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."date@@OUTPUT@".settings]
+background = false
+center_text = true
+format = "{:%a %d %B}"
+
+[lockscreen_widgets.widget."media@@OUTPUT@"]
+type = "media_player"
+output = "@OUTPUT@"
+cx = "center+0"
+cy = "center+176"
+box_width = 384.0
+box_height = 176.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."media@@OUTPUT@".settings]
+layout = "vertical"
+audio_visualizer = true
+background_padding = 16
+hide_when_no_media = true
+
+[lockscreen_widgets.widget."sysmon-ram@@OUTPUT@"]
+type = "sysmon"
+output = "@OUTPUT@"
+cx = "left+52"
+cy = "bottom-96"
+box_width = 64.0
+box_height = 48.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."sysmon-ram@@OUTPUT@".settings]
+background = false
+display = "gauge"
+stat = "ram_pct"
+
+[lockscreen_widgets.widget."sysmon-cpu@@OUTPUT@"]
+type = "sysmon"
+output = "@OUTPUT@"
+cx = "left+48"
+cy = "bottom-64"
+box_width = 56.0
+box_height = 32.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."sysmon-cpu@@OUTPUT@".settings]
+background = false
+display = "gauge"
+stat = "cpu_usage"
+
+[lockscreen_widgets.widget."sysmon-temp@@OUTPUT@"]
+type = "sysmon"
+output = "@OUTPUT@"
+cx = "left+56"
+cy = "bottom-32"
+box_width = 72.0
+box_height = 32.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."sysmon-temp@@OUTPUT@".settings]
+background = false
+display = "gauge"
+stat = "cpu_temp"
+
+# An empty label is the shared background of the two power buttons. Noctalia draws widgets
+# in the alphabetical order of their names, so its name has to stay first
+[lockscreen_widgets.widget."power-background@@OUTPUT@"]
+type = "label"
+output = "@OUTPUT@"
+cx = "right-64"
+cy = "bottom-36"
+box_width = 88.0
+box_height = 40.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."power-background@@OUTPUT@".settings]
+title = ""
+background_radius = 14
+
+[lockscreen_widgets.widget."power-suspend@@OUTPUT@"]
+type = "button"
+output = "@OUTPUT@"
+cx = "right-84"
+cy = "bottom-36"
+box_width = 40.0
+box_height = 40.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."power-suspend@@OUTPUT@".settings]
+background = false
+glyph = "weather-moon"
+command = "noctalia msg session suspend"
+
+[lockscreen_widgets.widget."power-shutdown@@OUTPUT@"]
+type = "button"
+output = "@OUTPUT@"
+cx = "right-44"
+cy = "bottom-36"
+box_width = 40.0
+box_height = 40.0
+placement_width = @WIDTH@
+placement_height = @HEIGHT@
+
+[lockscreen_widgets.widget."power-shutdown@@OUTPUT@".settings]
+background = false
+color = "error"
+glyph = "power"
+# Runs at once, the lock screen has no countdown or confirmation
+command = "noctalia msg session shutdown"

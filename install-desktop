@@ -40,6 +40,10 @@ MAX_LANGUAGES=3
 NOCTALIA_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
 # Written by write_noctalia_templates, not installed from the repo
 export NOCTALIA_TEMPLATES="${NOCTALIA_DIR}/templates.toml"
+# Written by write_lockscreen_layout from desktop/noctalia/lockscreen-template.toml
+export NOCTALIA_LOCKSCREEN="${NOCTALIA_DIR}/lockscreen.toml"
+# Settings changed in the Noctalia GUI, they win over the files in NOCTALIA_DIR
+export NOCTALIA_SETTINGS="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
 # Runs hooks/power-profile.sh, Noctalia merges it with config.toml
 NOCTALIA_POWER_PROFILE="${NOCTALIA_DIR}/power-profile.toml"
 # Template for VS Code backgrounds, runs hooks/vscode-colors.sh
@@ -189,6 +193,230 @@ write_noctalia_templates() {
         '[theme.templates]' \
         "builtin_ids = [${builtin_list%, }]" \
         'community_ids = []' > "$NOCTALIA_TEMPLATES"
+}
+
+
+# shellcheck disable=SC2329
+predict_monitor_size() {
+    #
+    # Print "width height" of a connected monitor in logical pixels, with the
+    # scale that Hyprland picks for scale = "auto" (hyprland.lua). Print
+    # 1280 800 when the monitor doesn't report its resolution or physical size.
+    #
+    # Parameters:
+    #   $1 - connector_dir - monitor directory in /sys/class/drm.
+    #
+    # Example:
+    #   predict_monitor_size '/sys/class/drm/card1-eDP-1'
+    #
+    local connector_dir="$1"
+
+    # The first mode is the preferred one, like 1920x1200
+    local mode=''
+    read -r mode 2> /dev/null < "${connector_dir}/modes"
+
+    # EDID bytes 21 and 22 are the width and height in cm
+    local size_cm
+    size_cm=$(od -An -tu1 -j21 -N2 "${connector_dir}/edid" 2> /dev/null)
+
+    # Same limits as CMonitor::getDefaultScale in Hyprland
+    awk -v mode="$mode" -v size_cm="$size_cm" 'BEGIN {
+        split(mode, pixels, "x")
+        split(size_cm, cm, " ")
+        if (pixels[1] * pixels[2] * cm[1] * cm[2] == 0) { print "1280 800"; exit }
+
+        ppi = sqrt(pixels[1] ^ 2 + pixels[2] ^ 2) / (sqrt(cm[1] ^ 2 + cm[2] ^ 2) / 2.54)
+        scale = (ppi > 200) ? 2 : (ppi > 140) ? 1.5 : 1
+        printf "%.0f %.0f\n", pixels[1] / scale, pixels[2] / scale
+    }'
+}
+
+
+# shellcheck disable=SC2329
+list_monitors() {
+    #
+    # Print connected monitors, one "name width height" line each, with the size
+    # in logical pixels. A running Hyprland knows the real size of the monitors it
+    # uses, for others the size is predicted. When the real size is different,
+    # Noctalia moves the widgets in proportion.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   monitors=$(list_monitors)
+    #
+    # Odd transforms are 90 and 270 degree rotations
+    local sizes
+    sizes=$(hyprctl monitors -j 2> /dev/null | jq -r '.[]
+        | [.width / .scale, .height / .scale | round] as $size
+        | [.name] + (if .transform % 2 == 1 then $size | reverse else $size end)
+        | join(" ")' 2> /dev/null)
+
+    # The kernel also lists monitors that Hyprland turned off, like a closed laptop screen
+    local status_file
+    for status_file in /sys/class/drm/card*-*/status; do
+        [ "$(cat "$status_file" 2> /dev/null)" = 'connected' ] || continue
+
+        # /sys/class/drm/card1-eDP-1/status -> eDP-1
+        local name="${status_file%/status}"
+        name="${name##*/}"
+        name="${name#card*-}"
+
+        grep -m 1 "^${name} " <<< "$sizes" ||
+            printf '%s %s\n' "$name" "$(predict_monitor_size "${status_file%/status}")"
+    done
+}
+
+
+# shellcheck disable=SC2329
+write_lockscreen_layout() {
+    #
+    # Write lockscreen.toml from lockscreen-template.toml, with the same widgets
+    # on every connected monitor. Every run replaces the file.
+    # Fails when the template can't be downloaded or no monitor is connected.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   write_lockscreen_layout
+    #
+    local template
+    template=$(curl -fsSL 'https://dimk90.github.io/anarchy/desktop/noctalia/lockscreen-template.toml') || return 1
+
+    local monitors
+    monitors=$(list_monitors)
+    [ -n "$monitors" ] || return 1
+
+    local marker='# --- repeated for each monitor ---'
+    local layout
+    layout=$(
+        printf '%s\n' '# Noctalia lock screen, written by install-desktop from lockscreen-template.toml' \
+                      '# Every run of install-desktop replaces this file'
+
+        # The shared part, without the comments about the template at the top
+        printf '\n'
+        sed -n "/^\[/,\${/^${marker}/q;p}" <<< "$template"
+
+        local name width height
+        while read -r name width height; do
+            # cx = "right-84" -> cx = 1196
+            sed "1,/^${marker}/d; s/@OUTPUT@/${name}/g; s/@WIDTH@/${width}/; s/@HEIGHT@/${height}/" <<< "$template" |
+                awk -v width="$width" -v height="$height" '
+                    /^c[xy] = "/ {
+                        size = ($1 == "cx") ? width : height
+                        position = $3
+                        gsub(/"/, "", position)
+                        offset = position
+                        gsub(/[a-z]/, "", offset)
+                        base = 0
+                        if (position ~ /^center/) base = size / 2
+                        if (position ~ /^(right|bottom)/) base = size
+                        print $1 " = " base + offset
+                        next
+                    }
+                    { print }'
+        done <<< "$monitors"
+    )
+
+    printf '%s\n' "$layout" > "$NOCTALIA_LOCKSCREEN"
+}
+
+
+has_lockscreen_overrides() {
+    #
+    # Check whether the Noctalia settings.toml has its own lock screen widgets
+    # or monitor list, which win over lockscreen.toml.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   has_lockscreen_overrides && remove_lockscreen_overrides
+    #
+    [ -f "$NOCTALIA_SETTINGS" ] || return 1
+    ! filter_lockscreen_overrides | cmp -s - "$NOCTALIA_SETTINGS"
+}
+
+
+filter_lockscreen_overrides() {
+    #
+    # Print the Noctalia settings.toml without its lock screen widgets and
+    # without monitors in [lockscreen]. Other lock screen settings stay.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   filter_lockscreen_overrides > "$tmpfile"
+    #
+    awk '
+        /^[ \t]*\[/ {
+            in_widgets = /^[ \t]*\[lockscreen_widgets[].]/
+            in_lockscreen = /^[ \t]*\[lockscreen\]/
+        }
+        in_widgets { next }
+        in_lockscreen && /^[ \t]*monitors[ \t]*=/ { in_monitors = 1 }
+        in_monitors { if (/\]/) in_monitors = 0; next }
+        { print }' "$NOCTALIA_SETTINGS"
+}
+
+
+# shellcheck disable=SC2329
+remove_lockscreen_overrides() {
+    #
+    # Remove the lock screen widgets and monitor list from the Noctalia
+    # settings.toml. A running Noctalia reloads the file.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   remove_lockscreen_overrides
+    #
+    local filtered
+    filtered=$(filter_lockscreen_overrides) || return 1
+
+    # Not mv, settings.toml can be a symlink
+    printf '%s\n' "$filtered" > "$NOCTALIA_SETTINGS"
+}
+
+
+configure_lockscreen() {
+    #
+    # Install the lock screen layout for the connected monitors. Noctalia saves
+    # its own copy of the layout to settings.toml, which wins over
+    # lockscreen.toml, so back the file up and remove that copy.
+    # Temporary, until Noctalia supports relative widget positions:
+    # https://github.com/noctalia-dev/noctalia/issues/4141
+    # Has no section header, its actions belong to "Configuring Noctalia".
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_lockscreen
+    #
+    local names
+    names=$(list_monitors | cut -d ' ' -f 1 | paste -sd ' ')
+
+    export -f predict_monitor_size list_monitors write_lockscreen_layout
+    action_run "Write lock screen layout for ${STYLE_CLR}${names:-no monitors}" \
+        'write_lockscreen_layout' 'done'
+    assert $? "can't write ${NOCTALIA_LOCKSCREEN}"
+
+    has_lockscreen_overrides || return 0
+
+    local backup_name
+    backup_name=$(backup_file "$NOCTALIA_SETTINGS")
+    assert $? "can't backup ${NOCTALIA_SETTINGS}"
+    action_run "Backup settings.toml -> ${backup_name##*/}" '' 'done'
+
+    export -f filter_lockscreen_overrides remove_lockscreen_overrides
+    action_run "Remove old lock screen layout from ${STYLE_CLR}${NOCTALIA_SETTINGS}" \
+        'remove_lockscreen_overrides' 'done'
+    assert $? "can't update ${NOCTALIA_SETTINGS}"
 }
 
 
@@ -475,8 +703,8 @@ install_packages() {
         is_package_installed 'power-profiles-daemon' || action_require_package 'tuned-ppd'
     fi
 
-    # Merges the LibreWolf policies
-    has_choice "$choices" 'palette sync - librewolf' && action_require_package 'jq'
+    # Merges the LibreWolf policies, reads the monitor sizes for the lock screen layout
+    has_choice "$choices" 'palette sync - librewolf\|lock screen layout' && action_require_package 'jq'
 
     has_choice "$choices" 'plymouth' && action_require_package 'plymouth'
 
@@ -543,7 +771,7 @@ configure_noctalia() {
     # directory. Install the power profile hooks, or remove power-profile.toml when
     # automatic power profiles are not selected. Do the same with the template for
     # VS Code backgrounds and vscode.toml, and with the template for LibreWolf colors
-    # and librewolf.toml. Settings changed in the Noctalia GUI go to
+    # and librewolf.toml. Write the lock screen layout, if selected. Settings changed in the Noctalia GUI go to
     # ~/.local/state/noctalia/settings.toml and win over config.toml.
     # Noctalia downloads the plugins enabled in config.toml when it starts, but a
     # running Noctalia only reloads the config, so enable the plugins over IPC.
@@ -594,6 +822,8 @@ configure_noctalia() {
         action_run "Remove ${STYLE_CLR}${NOCTALIA_LIBREWOLF}" "rm '${NOCTALIA_LIBREWOLF}'" 'done'
         assert $? "can't remove ${NOCTALIA_LIBREWOLF}"
     fi
+
+    has_choice "$choices" 'lock screen layout' && configure_lockscreen
 
     action_run "Create ${STYLE_CLR}${WALLPAPER_DIR}" "mkdir -p '${WALLPAPER_DIR}'" 'done'
 
@@ -885,7 +1115,7 @@ configure_keyring() {
 configure_greeter() {
     #
     # Install the quiet Hyprland session, make greetd start Noctalia Greeter
-    # on VT 7 with its cursor hidden, set up the greeter state, allow appearance
+    # on VT 7 with its cursor hidden, set up the greeter state and config, allow appearance
     # sync without a password, enable AccountsService for avatars and enable greetd. It starts on the next boot, so a running session is
     # left alone.
     #
@@ -927,6 +1157,12 @@ configure_greeter() {
     # Creates greeter.toml and sync.toml in /var/lib/noctalia-greeter
     action_run 'Set up greeter state' \
         "$(check_sudo) noctalia-greeter-apply-appearance --setup-system" 'done'
+
+    # After the setup, which creates the directory. Sync and the login screen write
+    # only sync.toml, so this file can belong to root
+    action_install_file '/var/lib/noctalia-greeter/greeter.toml' \
+        'https://dimk90.github.io/anarchy/desktop/noctalia/greeter.toml' \
+        "$(check_sudo)"
 
     # The polkit rule covers only the constrained appearance sync, so Noctalia's
     # auto_sync (config.toml) copies wallpaper and colors without a prompt
@@ -1003,11 +1239,11 @@ main() {
 
     # Iosevka is offered only when install-font has already installed it,
     # and then replaces Noto, so Noto starts unselected
-    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Palette Sync - VSCode' 'Palette Sync - LibreWolf' 'Language Switcher' 'Automatic Power Profiles' 'Plymouth')
-    local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Palette Sync - LibreWolf,Plymouth'
+    local items=('Noto Fonts' 'Ghostty' 'File Manager - Luciole' 'Pictures & Video' 'GNOME Keyring' 'Greeter - Noctalia' 'Lock Screen Layout' 'Palette Sync - VSCode' 'Palette Sync - LibreWolf' 'Language Switcher' 'Automatic Power Profiles' 'Plymouth')
+    local selected='Noto Fonts,Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Lock Screen Layout,Palette Sync - VSCode,Palette Sync - LibreWolf,Plymouth'
     if has_iosevka_fonts; then
         items+=('Iosevka Fonts')
-        selected='Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Palette Sync - VSCode,Palette Sync - LibreWolf,Plymouth,Iosevka Fonts'
+        selected='Ghostty,File Manager - Luciole,Pictures & Video,GNOME Keyring,Greeter - Noctalia,Lock Screen Layout,Palette Sync - VSCode,Palette Sync - LibreWolf,Plymouth,Iosevka Fonts'
     fi
 
     # Off by default, a re-run keeps it on while languages.lua exists
