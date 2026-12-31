@@ -32,7 +32,7 @@ export DISCOVERY_SECONDS='5'
 
 install_cups() {
     #
-    # Install CUPS and start it on demand. The socket starts CUPS when a program
+    # Install CUPS with Ghostscript and start it on demand. The socket starts CUPS when a program
     # needs it, the path unit starts it at boot when jobs are left in the queue.
     # Exits with status 1 on failure.
     #
@@ -45,6 +45,8 @@ install_cups() {
     printf_section "Installing CUPS\n"
 
     action_require_package 'cups'
+    # Optional for cups-filters, but PDF jobs fail without it on printers that don't accept PDF
+    action_require_package 'ghostscript'
 
     action_request_permission 'to enable CUPS'
     action_run "Enable ${STYLE_CLR}cups.socket cups.path" \
