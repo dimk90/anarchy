@@ -319,13 +319,14 @@ reads the IP address only at start, so restart it after switching to another net
 Set up printing to a network printer with AirPrint or IPP Everywhere, no driver needed.
 Installs CUPS and Avahi, finds printers over mDNS, adds the one you pick and makes it
 the default. Sets the paper size to A4 and opens the mDNS port if `ufw` is active.
-With Noctalia installed, it also offers the
-[Printers](https://noctalia.dev/plugins/community/printers) plugin:
+`install-desktop` enables the Noctalia
+[Printers](https://noctalia.dev/plugins/community/printers) plugin, which shows the print queue in the bar:
 ```bash
 curl -fsSL https://dimk90.github.io/anarchy/configure-print | bash
 ```
 
-Turn the printer on before running the script. If it isn't found, rerun the script.
+Turn the printer on before running the script. If it isn't found, the script suggests starting
+the connection setup on the printer (e.g. Smartphone Connect on Epson) and can search again.
 
 
 ## Tools

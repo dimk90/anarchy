@@ -65,6 +65,8 @@ CHEATSHEET_PLUGIN='kenn/keybind-cheatsheet'
 WALLHAVEN_PLUGIN='noctalia/wallhaven'
 # Enabled in desktop/noctalia/config.toml, writes HYPR_SETTINGS
 HYPR_SETTINGS_PLUGIN='michael-retunzew/hyprland-settings'
+# Print queue and printers, idle until configure-print installs CUPS
+PRINTERS_PLUGIN='andrewdems/printers'
 # Same as [wallpaper] directory in desktop/noctalia/config.toml
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
@@ -895,7 +897,7 @@ configure_noctalia() {
 
     if pgrep -x noctalia &> /dev/null; then
         local plugin
-        for plugin in "$CHEATSHEET_PLUGIN" "$WALLHAVEN_PLUGIN" "$HYPR_SETTINGS_PLUGIN"; do
+        for plugin in "$CHEATSHEET_PLUGIN" "$WALLHAVEN_PLUGIN" "$HYPR_SETTINGS_PLUGIN" "$PRINTERS_PLUGIN"; do
             action_run "Enable plugin ${STYLE_CLR}${plugin}" \
                 "noctalia msg plugins enable '${plugin}'" 'done'
         done

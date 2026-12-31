@@ -64,7 +64,7 @@ width = 800
 # Widgets with enabled = false below stay in the lanes, so they can be turned on in Settings
 start = ["cpu", "ram", "spacer_4", "wallhaven", "workspaces"]
 center = ["control-center", "notifications", "spacer_5", "clock", "spacer_2", "date"]
-end = ["tray", "audio_visualizer", "media", "clipboard", "keyboard_layout", "group:g1", "volume", "brightness", "battery", "spacer_3", "session"]
+end = ["audio_visualizer", "tray", "printer", "media", "clipboard", "keyboard_layout", "group:g1", "volume", "brightness", "battery", "spacer_3", "session"]
 margin_ends = 8
 widget_spacing = 8
 
@@ -119,6 +119,10 @@ capsule_radius = 8
 [widget.audio_visualizer.actions]
 left = "panel-toggle control-center media"
 middle = "none"
+
+[widget.printer]
+# Print queue, visible only when there is a job or a printer problem
+type = "andrewdems/printers:printer"
 
 [widget.media]
 enabled = false
@@ -216,4 +220,5 @@ scheduled_night_brightness = 0.49
 # Keybind Cheatsheet: searchable list of Hyprland binds, opened with SUPER + F1 (hypr/shell.lua)
 # Wallhaven: wallpaper browser, its bar button is off by default (needs python and imagemagick)
 # Hyprland Settings: writes hypr/hyprland-settings.lua, has no bar button here (needs lua, a hyprland dependency)
-enabled = ["kenn/keybind-cheatsheet", "noctalia/wallhaven", "michael-retunzew/hyprland-settings"]
+# Printers: print queue and printer setup, its bar button is hidden while idle (needs cups, see configure-print)
+enabled = ["kenn/keybind-cheatsheet", "noctalia/wallhaven", "michael-retunzew/hyprland-settings", "andrewdems/printers"]
