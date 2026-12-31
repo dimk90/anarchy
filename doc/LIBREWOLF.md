@@ -43,8 +43,9 @@ To add a policy, edit `/etc/librewolf/policies/overlay.json` and merge again:
 sudo librewolf-policies-merge
 ```
 
-A re-run of `install-desktop` replaces `overlay.json` and keeps the old one as `.bakN`,
-or deletes it without a backup when the item is not selected.
+A re-run of `install-desktop` with the item selected replaces `overlay.json` and keeps the old one
+as `.bakN`. Without the item, the script leaves the file as it is, unless you choose to remove it.
+Removal makes no backup.
 Check the result in `about:policies`.
 
 ## Stay Logged in to Selected Sites

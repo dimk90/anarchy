@@ -196,6 +196,54 @@ write_noctalia_templates() {
 }
 
 
+has_luciole_template() {
+    #
+    # Check whether templates.toml turns on the Luciole color template.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   has_luciole_template && builtin+=('luciole')
+    #
+    grep -q '^builtin_ids.*"luciole"' "$NOCTALIA_TEMPLATES" 2> /dev/null
+}
+
+
+select_removals() {
+    #
+    # Ask which configs of unselected items to remove. Lists only items that are
+    # not selected but have a config from an earlier run, with none pre-selected,
+    # so a run with a few items leaves the others as they are. Without such items
+    # there is no menu. Prints the lowercased items to remove, one per line.
+    # UI is written to stderr. Returns 1 when the user cancels the menu.
+    #
+    # Parameters:
+    #   $1 - choices - selection from action_choose_items.
+    #
+    # Example:
+    #   removals=$(select_removals "$choices") || return 0
+    #
+    local choices="$1"
+
+    local installed=()
+    has_luciole_template && installed+=('File Manager - Luciole')
+    [ -f "$NOCTALIA_VSCODE" ] && installed+=('Palette Sync - VSCode')
+    [[ -f $NOCTALIA_LIBREWOLF || -f $LIBREWOLF_HOOK ]] && installed+=('Palette Sync - LibreWolf')
+    [ -f "$LANGUAGES_CONF" ] && installed+=('Language Switcher')
+    [ -f "$NOCTALIA_POWER_PROFILE" ] && installed+=('Automatic Power Profiles')
+
+    local item unselected=()
+    for item in "${installed[@]}"; do
+        has_choice "$choices" "^${item,,}$" || unselected+=("$item")
+    done
+    [ "${#unselected[@]}" -eq 0 ] && return 0
+
+    action_choose_items --label 'configs to remove' --selected '' \
+        'Remove Config of Unselected Items? (Enter Keeps All)' "${unselected[@]}"
+}
+
+
 # shellcheck disable=SC2329
 predict_monitor_size() {
     #
@@ -527,7 +575,7 @@ write_languages() {
 
     printf '%s\n' \
         '-- Keyboard layouts, written by install-desktop from the selected languages' \
-        '-- Every run of install-desktop replaces or removes this file' \
+        '-- Every run of install-desktop replaces this file if languages are selected' \
         '' \
         'hl.config({' \
         '    input = {' \
@@ -725,15 +773,17 @@ configure_hyprland() {
     # machine-specific settings is left to the user, hyprland.lua loads it if present.
     # Create an empty hyprland-settings.lua for the Hyprland Settings plugin if it
     # is missing. hyprland.lua requires it, and the plugin fills it.
-    # Write languages.lua, or remove it when no language is selected.
+    # Write languages.lua when languages are selected, or remove it when asked.
     #
     # Parameters:
     #   $1 - languages - newline-separated XKB layouts from select_languages, may be empty.
+    #   $2 - removals - selection from select_removals.
     #
     # Example:
-    #   configure_hyprland "$languages"
+    #   configure_hyprland "$languages" "$removals"
     #
     local languages="$1"
+    local removals="$2"
 
     printf_section "Configuring Hyprland\n"
 
@@ -752,7 +802,7 @@ configure_hyprland() {
         action_run "Set keyboard layouts ${STYLE_CLR}us ${languages//$'\n'/ }" \
             "write_languages '${languages//$'\n'/,}'" 'done'
         assert $? "can't write ${LANGUAGES_CONF}"
-    elif [ -f "$LANGUAGES_CONF" ]; then
+    elif has_choice "$removals" 'language switcher' && [ -f "$LANGUAGES_CONF" ]; then
         action_run "Remove ${STYLE_CLR}${LANGUAGES_CONF}" "rm '${LANGUAGES_CONF}'" 'done'
         assert $? "can't remove ${LANGUAGES_CONF}"
     fi
@@ -768,23 +818,26 @@ configure_hyprland() {
 configure_noctalia() {
     #
     # Install the Noctalia config.toml from the repo and create the wallpaper
-    # directory. Install the power profile hooks, or remove power-profile.toml when
-    # automatic power profiles are not selected. Do the same with the template for
-    # VS Code backgrounds and vscode.toml, and with the template for LibreWolf colors
-    # and librewolf.toml. Write the lock screen layout, if selected. Settings changed in the Noctalia GUI go to
+    # directory. Install the selected items: power profile hooks, templates for
+    # VS Code backgrounds and LibreWolf colors, and the lock screen layout. Unselected
+    # items stay as they are, unless they are in removals.
+    # Settings changed in the Noctalia GUI go to
     # ~/.local/state/noctalia/settings.toml and win over config.toml.
     # Noctalia downloads the plugins enabled in config.toml when it starts, but a
     # running Noctalia only reloads the config, so enable the plugins over IPC.
-    # Turn on the color templates for Hyprland and Luciole, if selected. Ghostty
+    # Turn on the color templates for Hyprland and Luciole, if selected or
+    # already on. Ghostty
     # is left out on purpose, config.ghostty sets its own background.
     #
     # Parameters:
     #   $1 - choices - selection from action_choose_items.
+    #   $2 - removals - selection from select_removals.
     #
     # Example:
-    #   configure_noctalia "$choices"
+    #   configure_noctalia "$choices" "$removals"
     #
     local choices="$1"
+    local removals="$2"
 
     printf_section "Configuring Noctalia\n"
 
@@ -801,14 +854,14 @@ configure_noctalia() {
                             '0755'
 
         action_install_file "$NOCTALIA_POWER_PROFILE" 'https://dimk90.github.io/anarchy/desktop/noctalia/power-profile.toml'
-    elif [ -f "$NOCTALIA_POWER_PROFILE" ]; then
+    elif has_choice "$removals" 'automatic power profiles' && [ -f "$NOCTALIA_POWER_PROFILE" ]; then
         action_run "Remove ${STYLE_CLR}${NOCTALIA_POWER_PROFILE}" "rm '${NOCTALIA_POWER_PROFILE}'" 'done'
         assert $? "can't remove ${NOCTALIA_POWER_PROFILE}"
     fi
 
     if has_choice "$choices" 'palette sync - vscode'; then
         install_vscode_template
-    elif [ -f "$NOCTALIA_VSCODE" ]; then
+    elif has_choice "$removals" 'palette sync - vscode' && [ -f "$NOCTALIA_VSCODE" ]; then
         action_run "Remove ${STYLE_CLR}${NOCTALIA_VSCODE}" "rm '${NOCTALIA_VSCODE}'" 'done'
         assert $? "can't remove ${NOCTALIA_VSCODE}"
     fi
@@ -818,7 +871,7 @@ configure_noctalia() {
         action_install_file "${NOCTALIA_DIR}/templates/librewolf-colors.json" \
                             'https://dimk90.github.io/anarchy/desktop/noctalia/librewolf-colors.json'
         action_install_file "$NOCTALIA_LIBREWOLF" 'https://dimk90.github.io/anarchy/desktop/noctalia/librewolf.toml'
-    elif [ -f "$NOCTALIA_LIBREWOLF" ]; then
+    elif has_choice "$removals" 'palette sync - librewolf' && [ -f "$NOCTALIA_LIBREWOLF" ]; then
         action_run "Remove ${STYLE_CLR}${NOCTALIA_LIBREWOLF}" "rm '${NOCTALIA_LIBREWOLF}'" 'done'
         assert $? "can't remove ${NOCTALIA_LIBREWOLF}"
     fi
@@ -829,7 +882,11 @@ configure_noctalia() {
 
     # hyprland writes border colors to hypr/noctalia.lua, which hyprland.lua applies
     local builtin=('hyprland')
-    has_choice "$choices" 'file manager - luciole' && builtin+=('luciole')
+    if has_choice "$choices" 'file manager - luciole'; then
+        builtin+=('luciole')
+    elif has_luciole_template && ! has_choice "$removals" 'file manager - luciole'; then
+        builtin+=('luciole')
+    fi
 
     export -f write_noctalia_templates
     action_run "Turn on color templates ${STYLE_CLR}${builtin[*]}" \
@@ -1259,6 +1316,13 @@ main() {
         languages=$(select_languages) || return 0
     fi
 
+    local removals
+    removals=$(select_removals "$choices") || return 0
+
+    # The switcher without languages means English only
+    has_choice "$choices" 'language switcher' && [ -z "$languages" ] &&
+        removals+=$'\nlanguage switcher'
+
     ## Check prerequisites
 
     if has_choice "$choices" 'greeter - noctalia\|plymouth'; then
@@ -1270,12 +1334,12 @@ main() {
     ## Install and configure
 
     install_packages "$choices"
-    configure_hyprland "$languages"
+    configure_hyprland "$languages" "$removals"
     has_choice "$choices" 'ghostty' && configure_ghostty
-    configure_noctalia "$choices"
+    configure_noctalia "$choices" "$removals"
     if has_choice "$choices" 'palette sync - librewolf'; then
         configure_librewolf
-    else
+    elif has_choice "$removals" 'palette sync - librewolf'; then
         remove_librewolf_policies
     fi
     has_choice "$choices" 'file manager - luciole' && configure_luciole
