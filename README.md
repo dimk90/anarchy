@@ -314,6 +314,19 @@ For mirroring, pick the hostname in Control Center → Screen Mirroring. UxPlay
 reads the IP address only at start, so restart it after switching to another network:
 `systemctl --user restart uxplay`.
 
+### print ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Set up printing to a network printer with AirPrint or IPP Everywhere, no driver needed.
+Installs CUPS and Avahi, finds printers over mDNS, adds the one you pick and makes it
+the default. Sets the paper size to A4 and opens the mDNS port if `ufw` is active.
+With Noctalia installed, it also offers the
+[Printers](https://noctalia.dev/plugins/community/printers) plugin:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/configure-print | bash
+```
+
+Turn the printer on before running the script. If it isn't found, rerun the script.
+
 
 ## Tools
 

@@ -1,0 +1,387 @@
+#!/bin/bash
+
+# Treat unset variables as an error and exit immediately
+set -o nounset
+
+
+## Imports
+
+
+set -o errexit # exit on non-zero exit code
+
+COMMON=$(curl -fsSL "https://dimk90.github.io/anarchy/common")
+# shellcheck source=common
+source <(echo "$COMMON")
+
+set +o errexit # disable exit on non-zero exit code
+
+
+## Globals
+
+
+PRINTERS_PLUGIN='andrewdems/printers'
+# Metric locale from configure-vconsole, its paper size is A4
+A4_LOCALE='en_GB.UTF-8'
+# Exported, find_printers reads it in the action_run child shell
+export DISCOVERY_SECONDS='5'
+
+
+## Routines
+
+
+install_cups() {
+    #
+    # Install CUPS and start it on demand. The socket starts CUPS when a program
+    # needs it, the path unit starts it at boot when jobs are left in the queue.
+    # Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   install_cups
+    #
+    printf_section "Installing CUPS\n"
+
+    action_require_package 'cups'
+
+    action_request_permission 'to enable CUPS'
+    action_run "Enable ${STYLE_CLR}cups.socket cups.path" \
+        "$(check_sudo) systemctl enable --now cups.socket cups.path" 'enabled'
+    assert $? "can't enable cups.socket and cups.path"
+}
+
+
+# shellcheck disable=SC2329
+add_mdns_to_nsswitch() {
+    #
+    # Add mdns_minimal to the hosts line of nsswitch.conf, before resolve or dns,
+    # whichever comes first. Returns 1 when the line can't be changed.
+    #
+    # Parameters:
+    #   $1 - file - path to nsswitch.conf.
+    #   $2 - prefix - (optional) - prefix command (e.g., 'sudo').
+    #
+    # Example:
+    #   add_mdns_to_nsswitch '/etc/nsswitch.conf' 'sudo' || return 1
+    #
+    local file="$1"
+    local prefix="${2-}"
+
+    $prefix sed -i -E \
+        '/^hosts:/ s/[[:space:]](resolve|dns)([[:space:]]|$)/ mdns_minimal [NOTFOUND=return] \1\2/' \
+        "$file" || return 1
+
+    # sed succeeds without a match too
+    grep -qE '^hosts:.*mdns_minimal' "$file"
+}
+
+
+configure_discovery() {
+    #
+    # Set up mDNS, so CUPS finds network printers and .local names resolve.
+    # Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_discovery
+    #
+    printf_section "Configuring Printer Discovery\n"
+
+    action_require_package 'avahi'
+    action_require_package 'nss-mdns'
+
+    action_request_permission 'to configure mDNS'
+
+    local nsswitch='/etc/nsswitch.conf'
+    local title="Add mdns_minimal to ${STYLE_CLR}${nsswitch}"
+    if grep -qE '^hosts:.*mdns' "$nsswitch"; then
+        action_run "$title" '' 'exists'
+    else
+        local backup_name
+        backup_name=$(backup_file "$nsswitch" "$(check_sudo)")
+        assert $? "can't back up ${nsswitch}"
+        action_run "Backup nsswitch.conf -> ${backup_name##*/}" '' 'done'
+
+        export -f add_mdns_to_nsswitch
+        action_run "$title" "add_mdns_to_nsswitch '${nsswitch}' '$(check_sudo)'" 'done'
+        assert $? "can't add mdns_minimal to the hosts line of ${nsswitch}"
+    fi
+
+    action_run "Enable ${STYLE_CLR}avahi-daemon.service" \
+        "$(check_sudo) systemctl enable --now avahi-daemon.service" 'enabled'
+    assert $? "can't enable avahi-daemon.service"
+
+    allow_mdns_port
+}
+
+
+allow_mdns_port() {
+    #
+    # Open the mDNS port when ufw is active. Never installs or enables ufw.
+    # Exits with status 1 when the rule can't be added.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   allow_mdns_port
+    #
+    if ! is_command_available 'ufw'; then
+        action_run 'Open mDNS port' '' 'skipped, no ufw'
+        return 0
+    fi
+
+    # ufw translates its output, so pin the locale
+    local ufw_status
+    ufw_status=$(as_root env LC_ALL=C ufw status 2>> "$LOG_FILE")
+    assert $? "can't read the ufw status"
+
+    if [[ $ufw_status != 'Status: active'* ]]; then
+        action_run 'Open mDNS port' '' 'skipped, ufw is not active'
+        return 0
+    fi
+
+    action_run "Allow ${STYLE_CLR}5353/udp${STYLE_DIM} in ufw" "$(check_sudo) ufw allow 5353/udp" 'done'
+    assert $? "can't add the ufw rule 5353/udp"
+}
+
+
+is_locale_paper_a4() {
+    #
+    # Check whether the system locale from /etc/locale.conf uses A4 paper.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   is_locale_paper_a4 && return 0
+    #
+    local height
+    height=$(
+        unset LC_ALL LC_PAPER LANG
+        set -o allexport
+        # shellcheck disable=SC1091
+        [ -f /etc/locale.conf ] && source /etc/locale.conf
+        locale -k LC_PAPER | sed -n 's/^height=//p'
+    )
+
+    [ "$height" = '297' ] || return 1
+    return 0
+}
+
+
+configure_paper_size() {
+    #
+    # Make A4 the system paper size. The locale wins over /etc/papersize, and
+    # en_US means Letter, so set LC_PAPER too when the locale is not A4.
+    # Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   configure_paper_size
+    #
+    printf_section "Setting the Paper Size\n"
+
+    action_request_permission 'to set the paper size'
+
+    action_run "Write a4 to ${STYLE_CLR}/etc/papersize" \
+        "echo a4 | $(check_sudo) tee /etc/papersize" 'done'
+    assert $? "can't write /etc/papersize"
+
+    local title="Set LC_PAPER in ${STYLE_CLR}/etc/locale.conf"
+    if is_locale_paper_a4; then
+        action_run "$title" '' 'skipped, already A4'
+        return 0
+    fi
+
+    # locale -a prints en_GB.utf8
+    if ! locale -a | grep -qix "${A4_LOCALE/UTF-8/utf8}"; then
+        action_run "$title" '' "skipped, no ${A4_LOCALE} locale"
+        return 0
+    fi
+
+    remove_line '/etc/locale.conf' '^LC_PAPER=' "$(check_sudo)"
+    assert $? "can't change /etc/locale.conf"
+    action_run "$title" \
+        "echo 'LC_PAPER=${A4_LOCALE}' | $(check_sudo) tee -a /etc/locale.conf" "$A4_LOCALE"
+    assert $? "can't write /etc/locale.conf"
+}
+
+
+enable_noctalia_plugin() {
+    #
+    # Enable the Printers plugin in the running Noctalia. A failure is only
+    # shown, because printing works without the plugin.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   enable_noctalia_plugin
+    #
+    printf_section "Configuring Noctalia\n"
+
+    local title="Enable plugin ${STYLE_CLR}${PRINTERS_PLUGIN}"
+    if ! pgrep -x noctalia &> /dev/null; then
+        action_run "$title" '' 'skipped, Noctalia is not running'
+        return 0
+    fi
+
+    action_run "$title" "noctalia msg plugins enable '${PRINTERS_PLUGIN}'" 'done'
+}
+
+
+# shellcheck disable=SC2329
+find_printers() {
+    #
+    # Find driverless network printers and write one "name<TAB>uri" line for each.
+    # Skips printers shared by this computer. Returns non-zero when none is found.
+    #
+    # Parameters:
+    #   $1 - output - file to write the printers to.
+    #
+    # Example:
+    #   find_printers "$tmpfile" || return 1
+    #
+    local output="$1"
+
+    ippfind -T "$DISCOVERY_SECONDS" _ipp._tcp --remote \
+            -x printf '%s\t%s\n' '{service_name}' '{}' \; > "$output"
+}
+
+
+# shellcheck disable=SC2329
+set_queue_paper_a4() {
+    #
+    # Make A4 the default paper of a CUPS queue. Returns 1 when the printer
+    # doesn't offer A4, which lpadmin itself doesn't report.
+    #
+    # Parameters:
+    #   $1 - queue - CUPS queue name.
+    #   $2 - prefix - (optional) - prefix command (e.g., 'sudo').
+    #
+    # Example:
+    #   set_queue_paper_a4 'Office_Laser' 'sudo' || return 1
+    #
+    local queue="$1"
+    local prefix="${2-}"
+
+    $prefix lpadmin -p "$queue" -o PageSize=A4 || return 1
+    lpoptions -p "$queue" -l | grep -qE '^PageSize/.* \*A4( |$)'
+}
+
+
+add_printer() {
+    #
+    # Find network printers, let the user pick one, add it as a driverless CUPS
+    # queue and make it the default. The queue keeps the .local name of the
+    # printer, so a new IP address doesn't break it.
+    # Exits with status 1 when the queue can't be added.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Returns 1 when no printer is found and 2 when the user cancels.
+    #
+    # Example:
+    #   add_printer || return 0
+    #
+    printf_section "Adding the Printer\n"
+
+    local tmpfile
+    tmpfile="$(mktemp)"
+    assert $? "can't create temporary file"
+
+    # shellcheck disable=SC2064  # expand now, tmpfile is local
+    trap "rm -f '$tmpfile'" EXIT
+
+    export -f find_printers
+    action_run 'Search for printers' "find_printers '${tmpfile}'" 'found' 'not found' || return 1
+
+    # A printer answers once per network interface and IP version
+    local -A uris=()
+    local name uri
+    while IFS=$'\t' read -r name uri; do
+        uris["$name"]="$uri"
+    done < "$tmpfile"
+
+    name=$(gum choose --limit=1 --cursor='   > '                        \
+                      --header "$(printf_action 'Choose the default printer')" \
+                      "${!uris[@]}") || return 2
+    uri="${uris["$name"]}"
+
+    # The same name CUPS gives a discovered printer, so apps list it only once
+    local queue
+    queue=$(LC_ALL=C sed -E 's/[^A-Za-z0-9]+/_/g; s/^_|_$//g' <<< "$name")
+    queue="${queue:-Printer}"
+
+    action_request_permission 'to add the printer'
+
+    # The name comes from the network, so quote it for the child shell
+    local add_command
+    printf -v add_command '%s lpadmin -p %q -D %q -E -v %q -m everywhere -o printer-is-shared=false' \
+        "$(check_sudo)" "$queue" "$name" "$uri"
+    action_run "Add printer ${STYLE_CLR}${queue}" "$add_command" 'done'
+    assert $? "can't add ${name} - check that the printer is awake and rerun"
+
+    # A separate step, lpadmin ignores PageSize together with -m everywhere
+    export -f set_queue_paper_a4
+    action_run 'Set printer paper to A4' "set_queue_paper_a4 '${queue}' '$(check_sudo)'" 'done' 'not supported'
+
+    action_run 'Make it the default printer' "$(check_sudo) lpadmin -d '${queue}'" 'done'
+    assert $? "can't make ${queue} the default printer"
+}
+
+
+main() {
+
+    ## Init
+
+    action_start_tui
+
+    ## Ask before the first change
+
+    # Noctalia runs in the user session, root can't reach it
+    local choices=''
+    if [ "$EUID" -ne 0 ] && is_command_available 'noctalia'; then
+        choices=$(action_choose_items 'Confirm Optional Items' \
+                      'Noctalia Plugin - printers and print queue') || return 0
+    fi
+
+    ## Set up printing
+
+    install_cups
+    configure_discovery
+    configure_paper_size
+
+    has_choice "$choices" 'noctalia plugin' && enable_noctalia_plugin
+
+    # Last, because the search needs mDNS running and the user may cancel here
+    add_printer
+    local printer_status=$?
+    [ "$printer_status" -eq 2 ] && return 0
+
+    ## Print usage hints
+
+    local tips=()
+    if [ "$printer_status" -eq 0 ]; then
+        tips+=(info 'to print a file run: lp <file.pdf>')
+    else
+        tips+=(warning 'no printer found - turn it on, check that it is on the same network and rerun')
+    fi
+
+    has_choice "$choices" 'noctalia plugin' &&
+        tips+=(info "to open the printers panel run: noctalia msg panel-toggle ${PRINTERS_PLUGIN}:panel")
+
+    printf_message_list "${tips[@]}"
+
+    return 0
+}
+
+
+main "$@"
