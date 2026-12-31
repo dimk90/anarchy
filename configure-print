@@ -19,6 +19,7 @@ set +o errexit # disable exit on non-zero exit code
 ## Globals
 
 
+# Noctalia plugin that install-desktop enables
 PRINTERS_PLUGIN='andrewdems/printers'
 # Metric locale from configure-vconsole, its paper size is A4
 A4_LOCALE='en_GB.UTF-8'
@@ -213,29 +214,6 @@ configure_paper_size() {
 }
 
 
-enable_noctalia_plugin() {
-    #
-    # Enable the Printers plugin in the running Noctalia. A failure is only
-    # shown, because printing works without the plugin.
-    #
-    # Parameters:
-    #   None.
-    #
-    # Example:
-    #   enable_noctalia_plugin
-    #
-    printf_section "Configuring Noctalia\n"
-
-    local title="Enable plugin ${STYLE_CLR}${PRINTERS_PLUGIN}"
-    if ! pgrep -x noctalia &> /dev/null; then
-        action_run "$title" '' 'skipped, Noctalia is not running'
-        return 0
-    fi
-
-    action_run "$title" "noctalia msg plugins enable '${PRINTERS_PLUGIN}'" 'done'
-}
-
-
 # shellcheck disable=SC2329
 find_printers() {
     #
@@ -276,6 +254,33 @@ set_queue_paper_a4() {
 }
 
 
+search_printers() {
+    #
+    # Search for network printers until one is found or the user gives up. After
+    # each failed search, suggest starting the connection setup on the printer.
+    #
+    # Parameters:
+    #   $1 - output - file to write the printers to, see find_printers.
+    #
+    # Returns 1 when no printer is found and the user doesn't want to retry.
+    #
+    # Example:
+    #   search_printers "$tmpfile" || return 1
+    #
+    local output="$1"
+
+    export -f find_printers
+    until action_run 'Search for printers' "find_printers '${output}'" 'found' 'not found'; do
+        # Some printers stay silent on mDNS until this setup is run
+        printf_action "%b ${STYLE_DIM}start the connection setup on the printer, e.g. Smartphone Connect on Epson${STYLE_CLR}\n" \
+            "$(bullet_info)"
+
+        printf_action 'Is it started, search again? '
+        ask_yn || return 1
+    done
+}
+
+
 add_printer() {
     #
     # Find network printers, let the user pick one, add it as a driverless CUPS
@@ -300,8 +305,7 @@ add_printer() {
     # shellcheck disable=SC2064  # expand now, tmpfile is local
     trap "rm -f '$tmpfile'" EXIT
 
-    export -f find_printers
-    action_run 'Search for printers' "find_printers '${tmpfile}'" 'found' 'not found' || return 1
+    search_printers "$tmpfile" || return 1
 
     # A printer answers once per network interface and IP version
     local -A uris=()
@@ -310,7 +314,7 @@ add_printer() {
         uris["$name"]="$uri"
     done < "$tmpfile"
 
-    name=$(gum choose --limit=1 --cursor='   > '                        \
+    name=$(gum choose --limit=1 --cursor='      > '                            \
                       --header "$(printf_action 'Choose the default printer')" \
                       "${!uris[@]}") || return 2
     uri="${uris["$name"]}"
@@ -338,28 +342,32 @@ add_printer() {
 }
 
 
+has_printers_plugin() {
+    #
+    # Check whether the running Noctalia has the Printers plugin enabled.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   has_printers_plugin && echo 'open the panel'
+    #
+    is_command_available 'noctalia' || return 1
+    noctalia msg plugins list 2>> "$LOG_FILE" | grep -qE "^${PRINTERS_PLUGIN} .* enabled$"
+}
+
+
 main() {
 
     ## Init
 
     action_start_tui
 
-    ## Ask before the first change
-
-    # Noctalia runs in the user session, root can't reach it
-    local choices=''
-    if [ "$EUID" -ne 0 ] && is_command_available 'noctalia'; then
-        choices=$(action_choose_items 'Confirm Optional Items' \
-                      'Noctalia Plugin - printers and print queue') || return 0
-    fi
-
     ## Set up printing
 
     install_cups
     configure_discovery
     configure_paper_size
-
-    has_choice "$choices" 'noctalia plugin' && enable_noctalia_plugin
 
     # Last, because the search needs mDNS running and the user may cancel here
     add_printer
@@ -372,10 +380,12 @@ main() {
     if [ "$printer_status" -eq 0 ]; then
         tips+=(info 'to print a file run: lp <file.pdf>')
     else
-        tips+=(warning 'no printer found - turn it on, check that it is on the same network and rerun')
+        tips+=(warning 'no printer added - check that it is on the same network and rerun, or add it by IP address:')
+        tips+=(info 'sudo lpadmin -p Printer -E -v ipp://<printer-ip>/ipp/print -m everywhere')
+        tips+=(info 'sudo lpadmin -d Printer')
     fi
 
-    has_choice "$choices" 'noctalia plugin' &&
+    has_printers_plugin &&
         tips+=(info "to open the printers panel run: noctalia msg panel-toggle ${PRINTERS_PLUGIN}:panel")
 
     printf_message_list "${tips[@]}"
