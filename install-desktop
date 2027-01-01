@@ -359,10 +359,11 @@ write_lockscreen_layout() {
                         position = $3
                         gsub(/"/, "", position)
                         offset = position
-                        gsub(/[a-z]/, "", offset)
+                        sub(/^([a-z]+|[0-9]+%)/, "", offset)
                         base = 0
                         if (position ~ /^center/) base = size / 2
                         if (position ~ /^(right|bottom)/) base = size
+                        if (position ~ /^[0-9]+%/) base = size * int(position) / 100
                         print $1 " = " base + offset
                         next
                     }

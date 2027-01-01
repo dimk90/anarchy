@@ -7,6 +7,7 @@
 #   @OUTPUT@, @WIDTH@, @HEIGHT@   monitor name and its size in logical pixels
 #   cx = "center+0"               offset from left, center or right
 #   cy = "bottom-32"              offset from top, center or bottom
+#   cy = "25%+50"                 offset from a part of the screen size, works for cx too
 #
 # Temporary solution, until Noctalia supports relative positions and widgets shared by all monitors:
 # https://github.com/noctalia-dev/noctalia/issues/4141
@@ -43,7 +44,7 @@ show_unlock_hint = false
 type = "clock"
 output = "@OUTPUT@"
 cx = "center+0"
-cy = "center-193"
+cy = "25%-21.5"
 box_width = 292.0
 box_height = 139.0
 placement_width = @WIDTH@
@@ -58,7 +59,7 @@ center_text = true
 type = "clock"
 output = "@OUTPUT@"
 cx = "center+0"
-cy = "center-120"
+cy = "25%+51.5"
 box_width = 288.0
 box_height = 32.0
 placement_width = @WIDTH@
@@ -135,7 +136,7 @@ stat = "cpu_temp"
 [lockscreen_widgets.widget."power-background@@OUTPUT@"]
 type = "label"
 output = "@OUTPUT@"
-cx = "right-64"
+cx = "right-60"
 cy = "bottom-36"
 box_width = 88.0
 box_height = 40.0
@@ -144,15 +145,15 @@ placement_height = @HEIGHT@
 
 [lockscreen_widgets.widget."power-background@@OUTPUT@".settings]
 title = ""
-background_radius = 14
+background_radius = 10
 
 [lockscreen_widgets.widget."power-suspend@@OUTPUT@"]
 type = "button"
 output = "@OUTPUT@"
-cx = "right-84"
+cx = "right-80"
 cy = "bottom-36"
-box_width = 40.0
-box_height = 40.0
+box_width = 32.0
+box_height = 32.0
 placement_width = @WIDTH@
 placement_height = @HEIGHT@
 
@@ -164,16 +165,17 @@ command = "noctalia msg session suspend"
 [lockscreen_widgets.widget."power-shutdown@@OUTPUT@"]
 type = "button"
 output = "@OUTPUT@"
-cx = "right-44"
+cx = "right-40"
 cy = "bottom-36"
-box_width = 40.0
-box_height = 40.0
+box_width = 32.0
+box_height = 32.0
 placement_width = @WIDTH@
 placement_height = @HEIGHT@
 
 [lockscreen_widgets.widget."power-shutdown@@OUTPUT@".settings]
 background = false
 color = "error"
+hover_background = "error"
 glyph = "power"
 # Runs at once, the lock screen has no countdown or confirmation
 command = "noctalia msg session shutdown"
