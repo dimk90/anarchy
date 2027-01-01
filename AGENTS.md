@@ -84,6 +84,7 @@ Selection Menus section.
 - `prompt/`: Shell prompt theme variants (TOML), selector scripts, fish key bindings
 - `snapper/`: Snapper systemd drop-ins (daily timeline creation)
 - `sudo/`: Sudoers drop-ins (proxy and editor env passthrough)
+- `tmux/`: tmux config (`tmux.conf`)
 - `vconsole/`: Custom keyboard layout map
 - `zram/`: Compressed RAM disk config
 

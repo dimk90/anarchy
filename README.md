@@ -174,6 +174,14 @@ Alt+Up:
 curl -fsSL https://dimk90.github.io/anarchy/install-micro | bash
 ```
 
+### tmux ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Install tmux with a config for extended keys, true color, mouse, scrollbars and
+new panes in the current directory. An old `~/.tmux.conf` is moved to a backup:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/install-tmux | bash
+```
+
 ### pacman ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
 Configure pacman. Each step is selectable: enable colors (plus a

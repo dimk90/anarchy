@@ -1,0 +1,80 @@
+#!/bin/bash
+
+# Treat unset variables as an error and exit immediately
+set -o nounset
+
+
+## Imports
+
+
+set -o errexit # exit on non-zero exit code
+
+COMMON=$(curl -fsSL "https://dimk90.github.io/anarchy/common")
+# shellcheck source=common
+source <(echo "$COMMON")
+
+set +o errexit # disable exit on non-zero exit code
+
+
+## Globals
+
+
+TMUX_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/tmux"
+
+
+## Routines
+
+
+retire_home_config() {
+    #
+    # Move ~/.tmux.conf to a .bakN backup, because tmux also looks for its
+    # config there and the old settings would conflict with the installed ones.
+    # Does nothing when the file does not exist. Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   retire_home_config
+    #
+    local old_config="${HOME}/.tmux.conf"
+    file_exists "$old_config" || return 0
+
+    local backup_name
+    backup_name=$(backup_file "$old_config")
+    assert $? "can't backup ${old_config}"
+
+    rm -f "$old_config"
+    assert $? "can't remove ${old_config}"
+
+    action_run "Move old .tmux.conf -> ${backup_name##*/}" '' 'done'
+}
+
+
+main() {
+
+    ## Init
+
+    action_start_tui
+
+    ## Install tmux
+
+    printf_section "Installing & Configuring\n"
+
+    action_require_package 'tmux'
+
+    mkdir -p "$TMUX_DIR"
+    assert $? "can't create ${TMUX_DIR}"
+
+    action_install_file "${TMUX_DIR}/tmux.conf" \
+                        'https://dimk90.github.io/anarchy/tmux/tmux.conf'
+
+    retire_home_config
+
+    printf_info "Running tmux sessions keep the old config until the tmux server restarts\n"
+
+    return 0
+}
+
+
+main "$@"
