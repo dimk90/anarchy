@@ -12,6 +12,9 @@ window-padding-y = 4,4
 # Shift+Insert pastes the clipboard, the default pastes the primary selection
 keybind = shift+insert=paste_from_clipboard
 
+# Ghostty sends Ctrl+Backspace as Ctrl+H in tmux, send the extended code instead
+keybind = ctrl+backspace=csi:27;5;127~
+
 # Fonts from install-desktop (Iosevka Fonts item), skipped when the file is missing
 config-file = ?fonts.ghostty
 

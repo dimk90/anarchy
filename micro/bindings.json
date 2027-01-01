@@ -3,6 +3,7 @@
     "CtrlUnderscore": "lua:comment.comment",
 
     "Ctrl-Backspace": "DeleteWordLeft",
+	"\u001B[27;5;127~": "DeleteWordLeft",
 	"Ctrl-w": "DeleteWordLeft",
 
     "Ctrl-Delete": "DeleteWordRight",

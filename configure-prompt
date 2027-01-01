@@ -437,7 +437,8 @@ bash_install_key_bindings() {
     # readline binds ctrl-arrow word motions and ctrl-delete word kills itself,
     # so this is the only gap against the fish key bindings. Terminals send ^H
     # for ctrl-backspace; under the kitty keyboard protocol it arrives as
-    # \e[127;5u instead, which readline does not understand at all.
+    # \e[127;5u instead, which readline does not understand at all. Ghostty
+    # sends \e[27;5;127~, set by the keybind in desktop/ghostty/config.ghostty.
     #
     # Parameters:
     #   None.
@@ -457,6 +458,9 @@ bash_install_key_bindings() {
 
     config_set_param ~/.inputrc '"\\C-h": backward-kill-word'
     assert $? 'failed to bind ctrl-backspace'
+
+    config_set_param ~/.inputrc '"\\e\[27;5;127~": backward-kill-word'
+    assert $? 'failed to bind ctrl-backspace for Ghostty'
 }
 
 
