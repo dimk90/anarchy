@@ -379,7 +379,9 @@ main() {
 
     local tips=()
     if has_choice "$choices" 'usb file access'; then
-        tips+=(info "to see iPhone files restart the file manager, connect the unlocked iPhone by USB, tap Trust and open <name>'s iPhone")
+        # Second lines are aligned with the text after "[INFO] "
+        tips+=(info "to see iPhone files restart the file manager, connect the unlocked iPhone\n       by USB, tap Trust and open <name>'s iPhone")
+        tips+=(info 'to copy photos and videos without conversion, set on the iPhone:\n       Settings → Apps → Photos → Transfer to Mac or PC → Keep Originals')
     fi
 
     if has_choice "$choices" 'screen mirroring'; then
