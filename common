@@ -1,6 +1,6 @@
 #!/bin/bash
 
-export COMMON_VERSION='2.24'
+export COMMON_VERSION='2.25'
 
 
 ## Colors
@@ -724,6 +724,32 @@ request_gum() {
     echo
 
     return $status
+}
+
+
+## Network
+
+
+get_local_subnet() {
+    #
+    # Print the IPv4 subnet of the interface with the default route,
+    # e.g. 192.168.1.0/24. Returns 1 when there is no such network.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   subnet=$(get_local_subnet) || return 1
+    #
+    local interface
+    interface=$(ip -4 route show default | sed -nE '1s/.* dev ([^ ]+).*/\1/p')
+    [ -n "$interface" ] || return 1
+
+    local subnet
+    subnet=$(ip -4 route show dev "$interface" proto kernel scope link | sed -nE '1s/^([^ ]+).*/\1/p')
+    [ -n "$subnet" ] || return 1
+
+    printf '%s\n' "$subnet"
 }
 
 
@@ -1904,6 +1930,9 @@ export -f is_package_installed
 export -f get_aur_helper
 export -f install_gum_deb
 export -f request_gum
+
+# Network
+export -f get_local_subnet
 
 # Files & Env
 export -f file_exists

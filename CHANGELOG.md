@@ -2,6 +2,12 @@
 
 Versions track `COMMON_VERSION` in `common`; every entry ships as soon as it lands on `main`.
 
+## `[v2.25]` - 02.01.2027
+
+### New
+* Add `get_local_subnet` to print the IPv4 subnet of the active network.
+
+
 ## `[v2.24]` - 29.12.2026
 
 ### New

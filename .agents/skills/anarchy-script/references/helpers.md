@@ -10,6 +10,7 @@ All helpers are sourced from the `common` file at the repo root. The local file 
 - [Input](#input)
 - [Root & Privilege](#root--privilege)
 - [Package management](#package-management)
+- [Network](#network)
 - [Files](#files)
 - [Persistent env / aliases](#persistent-env--aliases)
 - [Action helpers (gum-based)](#action-helpers-gum-based)
@@ -82,6 +83,12 @@ All printers emit a leading bullet + faint title. Mirror this structure — don'
 | `get_aur_helper` | Echoes the installed AUR helper, `yay` (preferred) or `paru`. Returns 1 when there is none. |
 | `request_gum` | If gum missing, prompt "Let's get some?" and install it: `action_require_pacman_ready` then `pacman -S --needed gum` on Arch, `install_gum_deb` on Debian/Ubuntu. Returns the installer's exit code; preflight failures exit. Called by `action_start_tui`. |
 | `install_gum_deb` | Debian/Ubuntu only: fetches the latest `gum_*.deb` from GitHub releases and `dpkg --install`s it (gum isn't in the apt archives). Called by `request_gum`. |
+
+## Network
+
+| Helper | Behavior |
+|---|---|
+| `get_local_subnet` | Echoes the IPv4 subnet of the interface with the default route, e.g. `192.168.1.0/24`. Returns 1 when there is none. |
 
 ## Files
 
