@@ -9,9 +9,6 @@ polkit_agent = true
 font_family = "Iosevka Text"
 lang = "en"
 
-[accessibility]
-font_scale = 1.15
-
 [shell.launcher]
 category_icons_only = true
 layout = "simple"
@@ -36,6 +33,36 @@ save_to_file = false
 # Ignored when the greeter is not installed. install-desktop allows it without a password
 auto_sync = true
 
+# Session menu. Listing any action replaces the whole default list, so all of them are here
+[[shell.session.actions]]
+action = "lock"
+enabled = false
+shortcut = "1"
+
+[[shell.session.actions]]
+action = "logout"
+shortcut = "2"
+
+[[shell.session.actions]]
+action = "lock_and_suspend"
+glyph = "weather-moon"
+shortcut = "3"
+
+[[shell.session.actions]]
+action = "reboot"
+shortcut = "4"
+
+[[shell.session.actions]]
+action = "shutdown"
+shortcut = "5"
+variant = "destructive"
+
+[audio]
+# Keep only the volume change sound
+enable_notification_sounds = false
+enable_power_sounds = false
+enable_screenshot_sounds = false
+
 [theme]
 # Dark mode with colors taken from the wallpaper (defaults: follow and the built-in Noctalia palette)
 shell_mode = "dark"
@@ -53,6 +80,8 @@ enable_builtin_templates = true
 [wallpaper]
 # Animate the first wallpaper in from the plain Hyprland background at login
 transition_on_startup = true
+# One of these is used for each wallpaper change
+transition = ["disc", "fade", "melt", "wipe"]
 # Browsed by the wallpaper picker. The Wallhaven plugin saves downloads here.
 # install-desktop creates it (WALLPAPER_DIR)
 directory = "~/Pictures/Wallpapers"
@@ -63,7 +92,7 @@ width = 800
 [bar.default]
 # Widgets with enabled = false below stay in the lanes, so they can be turned on in Settings
 start = ["cpu", "ram", "spacer_4", "wallhaven", "workspaces"]
-center = ["control-center", "notifications", "spacer_5", "clock", "spacer_2", "date"]
+center = ["control-center", "clock", "DotSpacer", "notifications"]
 end = ["audio_visualizer", "tray", "printer", "media", "clipboard", "keyboard_layout", "group:g1", "volume", "brightness", "battery", "spacer_3", "session"]
 margin_ends = 8
 widget_spacing = 8
@@ -105,8 +134,12 @@ capsule = true
 capsule_padding = 8
 capsule_radius = 8
 
-[widget.date]
-format = "{:%a %d %B}"
+[widget.clock]
+format = "{:%H:%M  ·  %a %d %B}"
+
+[widget.DotSpacer]
+type = "text"
+text = "·"
 
 [widget.tray]
 capsule = true
@@ -161,10 +194,6 @@ capsule_radius = 8
 display_mode = "graphic"
 scale = 0.75
 
-[widget.spacer_2]
-type = "spacer"
-length = 16
-
 [widget.spacer_3]
 type = "spacer"
 length = 16
@@ -173,14 +202,13 @@ length = 16
 type = "spacer"
 length = 16
 
-[widget.spacer_5]
-type = "spacer"
-length = 16
-
 [widget.workspaces]
 # Show workspace names: each monitor numbers its workspaces 1-10, while IDs on the second
 # monitor start at 11 (hypr/workspaces.lua)
 label_source = "name"
+
+[desktop_widgets]
+enabled = false
 
 [osd.kinds]
 # No popup on layout switch, the bar widget already shows the layout
@@ -222,3 +250,7 @@ scheduled_night_brightness = 0.49
 # Hyprland Settings: writes hypr/hyprland-settings.lua, has no bar button here (needs lua, a hyprland dependency)
 # Printers: print queue and printer setup, its bar button is hidden while idle (needs cups, see configure-print)
 enabled = ["kenn/keybind-cheatsheet", "noctalia/wallhaven", "michael-retunzew/hyprland-settings", "andrewdems/printers"]
+
+[plugin_settings."noctalia/wallhaven"]
+# Open the Wallhaven panel next to the clicked bar widget
+browser_open_near_click = true
