@@ -123,7 +123,8 @@ configure_discovery() {
 
 allow_mdns_port() {
     #
-    # Open the mDNS port when ufw is active. Never installs or enables ufw.
+    # Open the mDNS port for the local subnet when ufw is active. Never installs
+    # or enables ufw, install-ufw adds the same rule when it runs later.
     # Exits with status 1 when the rule can't be added.
     #
     # Parameters:
@@ -147,7 +148,12 @@ allow_mdns_port() {
         return 0
     fi
 
-    action_run "Allow ${STYLE_CLR}5353/udp${STYLE_DIM} in ufw" "$(check_sudo) ufw allow 5353/udp" 'done'
+    local subnet
+    subnet=$(get_local_subnet)
+    assert $? "can't detect the local subnet - connect to the network and rerun"
+
+    action_run "Allow ${STYLE_CLR}5353/udp${STYLE_DIM} from ${STYLE_CLR}${subnet}" \
+        "$(check_sudo) ufw allow proto udp from ${subnet} to any port 5353 comment 'mDNS'" 'done'
     assert $? "can't add the ufw rule 5353/udp"
 }
 

@@ -223,8 +223,9 @@ write_uxplay_config() {
 
 allow_uxplay_ports() {
     #
-    # Open the mDNS and UxPlay ports when ufw is active. Never installs or
-    # enables ufw. ufw skips rules that exist already, so re-runs are safe.
+    # Open the mDNS and UxPlay ports for the local subnet when ufw is active.
+    # Never installs or enables ufw, install-ufw adds the same rules when it runs
+    # later. ufw skips rules that exist already, so re-runs are safe.
     # Exits with status 1 when a rule can't be added.
     #
     # Parameters:
@@ -250,12 +251,20 @@ allow_uxplay_ports() {
         return 0
     fi
 
+    local subnet
+    subnet=$(get_local_subnet)
+    assert $? "can't detect the local subnet - connect to the network and rerun"
+
+    action_run "Allow ${STYLE_CLR}5353/udp${STYLE_DIM} from ${STYLE_CLR}${subnet}" \
+        "$(check_sudo) ufw allow proto udp from ${subnet} to any port 5353 comment 'mDNS'" 'done'
+    assert $? "can't add the ufw rule 5353/udp"
+
     local port_range="${UXPLAY_PORT}:$((UXPLAY_PORT + 2))"
-    local rule
-    for rule in '5353/udp' "${port_range}/tcp" "${port_range}/udp"; do
-        action_run "Allow ${STYLE_CLR}${rule}${STYLE_DIM} in ufw" \
-            "$(check_sudo) ufw allow ${rule}" 'done'
-        assert $? "can't add the ufw rule ${rule}"
+    local protocol
+    for protocol in 'tcp' 'udp'; do
+        action_run "Allow ${STYLE_CLR}${port_range}/${protocol}${STYLE_DIM} from ${STYLE_CLR}${subnet}" \
+            "$(check_sudo) ufw allow proto ${protocol} from ${subnet} to any port ${port_range} comment 'UxPlay'" 'done'
+        assert $? "can't add the ufw rule for ${port_range}/${protocol}"
     done
 }
 

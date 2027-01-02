@@ -294,6 +294,17 @@ keybindings, extension settings, skills, global `AGENTS.md`, and CLI completions
 curl -fsSL https://dimk90.github.io/anarchy/configure-pi | bash
 ```
 
+### ufw ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
+
+Install and enable the [ufw](https://wiki.archlinux.org/title/Uncomplicated_Firewall) firewall:
+incoming connections are denied, outgoing are allowed. Finds services that need rules and asks
+about each one: SSH (rate limited), UxPlay and CUPS (local subnet only). Existing rules are kept.
+The order doesn't matter: `configure-apple` and `configure-print` add the same rules themselves
+when `ufw` is already active:
+```bash
+curl -fsSL https://dimk90.github.io/anarchy/install-ufw | bash
+```
+
 ### apple ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=archlinux&logoColor=white)
 
 Set up iPhone features. Each one is selectable:
@@ -301,9 +312,10 @@ Set up iPhone features. Each one is selectable:
 **Screen Mirroring** over the local network with
 [UxPlay](https://github.com/FDH2/UxPlay), an AirPlay receiver. Installs `uxplay-git`
 from the AUR, writes `~/.config/uxplayrc` with the hostname as the AirPlay name, and
-opens the ports if `ufw` is active. Asks for a fixed 4-digit pin, which the iPhone needs
-on the first connection. Enables the `uxplay` user service, so UxPlay starts with the
-graphical session. Requires `yay` or `paru` (`install-aur`) and NetworkManager.
+opens the mDNS and UxPlay ports for the local subnet if `ufw` is active.
+Asks for a fixed 4-digit pin, which the iPhone needs on the first connection. Enables the
+`uxplay` user service, so UxPlay starts with the graphical session. Requires `yay` or `paru`
+(`install-aur`) and NetworkManager.
 
 **USB File Access** with `gvfs-afc`, which shows iPhone photos, videos and app documents
 in a file manager with GVfs support, such as Luciole. GVfs doesn't list the photo storage
@@ -326,7 +338,8 @@ reads the IP address only at start, so restart it after switching to another net
 
 Set up printing to a network printer with AirPrint or IPP Everywhere, no driver needed.
 Installs CUPS and Avahi, finds printers over mDNS, adds the one you pick and makes it
-the default. Sets the paper size to A4 and opens the mDNS port if `ufw` is active.
+the default. Sets the paper size to A4 and opens the mDNS port for the local subnet if `ufw`
+is active.
 `install-desktop` enables the Noctalia
 [Printers](https://noctalia.dev/plugins/community/printers) plugin, which shows the print queue in the bar:
 ```bash

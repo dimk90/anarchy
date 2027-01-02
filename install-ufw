@@ -1,0 +1,256 @@
+#!/bin/bash
+
+# Treat unset variables as an error and exit immediately
+set -o nounset
+
+
+## Imports
+
+
+set -o errexit # exit on non-zero exit code
+
+COMMON=$(curl -fsSL "https://dimk90.github.io/anarchy/common")
+# shellcheck source=common
+source <(echo "$COMMON")
+
+set +o errexit # disable exit on non-zero exit code
+
+
+## Globals
+
+
+# The last field of SSH_CONNECTION is the server port of the current session
+SSH_PORT="${SSH_CONNECTION-}"
+SSH_PORT="${SSH_PORT##* }"
+SSH_PORT="${SSH_PORT:-22}"
+# The same ports as in configure-apple
+UXPLAY_PORTS='7100:7102'
+# Services to allow, set by select_services: ssh, uxplay, print
+ALLOWED_SERVICES=()
+# Set by select_services when an allowed service needs it
+LOCAL_SUBNET=''
+
+
+## Routines
+
+
+verify_prerequisites() {
+    #
+    # Check that no other firewall service is enabled, because it would
+    # overwrite the ufw rules at boot. Exits with status 1 when there is one.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   verify_prerequisites
+    #
+    printf_section "Verifying Prerequisites\n"
+
+    # is-enabled succeeds when at least one of the units is enabled
+    local units='iptables.service ip6tables.service nftables.service firewalld.service'
+    action_run 'Check other firewalls' "! systemctl is-enabled ${units}" 'none enabled' 'conflict'
+    assert $? 'disable iptables, ip6tables, nftables and firewalld services first, ufw must be the only firewall'
+}
+
+
+ask_service() {
+    #
+    # Ask whether to allow a service and add it to ALLOWED_SERVICES if so.
+    #
+    # Parameters:
+    #   $1 - service - name for ALLOWED_SERVICES.
+    #   $2 - title - what was found, shown in the menu header.
+    #
+    # Returns 1 when the user cancels.
+    #
+    # Example:
+    #   ask_service 'ssh' 'SSH server' || return 1
+    #
+    local service="$1"
+    local title="$2"
+
+    local choice
+    choice=$(gum choose --limit=1 --cursor='      > '                  \
+                        --header "$(printf_action "Found ${title}")"   \
+                        'Allow' 'Skip') || return 1
+
+    [ "$choice" = 'Allow' ] && ALLOWED_SERVICES+=("$service")
+    action_run "Found ${title}" '' "${choice,,}"
+}
+
+
+is_allowed() {
+    #
+    # Check whether the user allowed a service.
+    #
+    # Parameters:
+    #   $1 - service - name from ALLOWED_SERVICES.
+    #
+    # Example:
+    #   is_allowed 'ssh' && echo 'open the port'
+    #
+    local service="$1"
+
+    [[ " ${ALLOWED_SERVICES[*]} " == *" ${service} "* ]]
+}
+
+
+select_services() {
+    #
+    # Find services that need firewall rules and ask about each one. Detect
+    # LOCAL_SUBNET when an allowed service needs it. Exits with status 1 when
+    # the subnet is unknown.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Returns 1 when the user cancels.
+    #
+    # Example:
+    #   select_services || return 0
+    #
+    printf_section "Checking Services That Need Rules\n"
+
+    local found=0
+
+    # An SSH session counts too, or the user could be locked out
+    if [ -n "${SSH_CONNECTION-}" ] || systemctl is-enabled --quiet sshd.service 2>> "$LOG_FILE"; then
+        found=1
+        ask_service 'ssh' "SSH server, port ${SSH_PORT}, rate limited" || return 1
+    fi
+
+    if is_command_available 'uxplay'; then
+        found=1
+        ask_service 'uxplay' 'UxPlay, local subnet only' || return 1
+    fi
+
+    if is_command_available 'lpadmin'; then
+        found=1
+        ask_service 'print' 'CUPS, printer discovery in the local subnet' || return 1
+    fi
+
+    [ "$found" -eq 0 ] && action_run 'Services' '' 'none found'
+
+    is_allowed 'uxplay' || is_allowed 'print' || return 0
+
+    LOCAL_SUBNET=$(get_local_subnet)
+    action_run 'Detect local subnet' "[ -n '${LOCAL_SUBNET}' ]" "$LOCAL_SUBNET" 'not found'
+    assert $? 'connect to the home network and rerun, or skip UxPlay and CUPS'
+}
+
+
+add_rule() {
+    #
+    # Run a ufw command that changes the rules. ufw skips rules that exist
+    # already, so re-runs are safe. Exits with status 1 on failure.
+    #
+    # Parameters:
+    #   $1 - title - action title.
+    #   $2 - rule - ufw arguments, quoted for the shell.
+    #
+    # Example:
+    #   add_rule 'Allow HTTP' "allow 80/tcp comment 'HTTP'"
+    #
+    local title="$1"
+    local rule="$2"
+
+    action_run "$title" "$(check_sudo) ufw ${rule}" 'done'
+    assert $? "can't run: ufw ${rule}"
+}
+
+
+allow_subnet_port() {
+    #
+    # Open a port or a port range for LOCAL_SUBNET. Exits with status 1 on
+    # failure.
+    #
+    # Parameters:
+    #   $1 - name - service name, used as the rule comment.
+    #   $2 - ports - port or range, e.g. 7100:7102.
+    #   $3 - protocol - tcp or udp.
+    #
+    # Example:
+    #   allow_subnet_port 'mDNS' '5353' 'udp'
+    #
+    local name="$1"
+    local ports="$2"
+    local protocol="$3"
+
+    add_rule "Allow ${name} ${STYLE_CLR}${ports}/${protocol}${STYLE_DIM} from ${STYLE_CLR}${LOCAL_SUBNET}" \
+        "allow proto ${protocol} from ${LOCAL_SUBNET} to any port ${ports} comment '${name}'"
+}
+
+
+allow_services() {
+    #
+    # Add the rules for ALLOWED_SERVICES, the same ones that configure-apple and
+    # configure-print add when ufw is already active.
+    #
+    # Parameters:
+    #   None.
+    #
+    # Example:
+    #   allow_services
+    #
+    is_allowed 'ssh' &&
+        add_rule "Limit SSH ${STYLE_CLR}${SSH_PORT}/tcp" "limit ${SSH_PORT}/tcp comment 'SSH'"
+
+    if is_allowed 'uxplay' || is_allowed 'print'; then
+        allow_subnet_port 'mDNS' '5353' 'udp'
+    fi
+
+    if is_allowed 'uxplay'; then
+        allow_subnet_port 'UxPlay' "$UXPLAY_PORTS" 'tcp'
+        allow_subnet_port 'UxPlay' "$UXPLAY_PORTS" 'udp'
+    fi
+}
+
+
+main() {
+
+    ## Init
+
+    action_start_tui
+
+    ## Check and ask everything before the first change
+
+    verify_prerequisites
+    select_services || return 0
+
+    ## Install and configure
+
+    printf_section "Installing & Configuring ufw\n"
+
+    action_require_package 'ufw'
+
+    action_request_permission 'to configure ufw'
+    add_rule 'Deny incoming by default' 'default deny incoming'
+    add_rule 'Allow outgoing by default' 'default allow outgoing'
+
+    # Before ufw is enabled, so an SSH session stays reachable
+    allow_services
+
+    ## Enable
+
+    action_run "Enable ${STYLE_CLR}ufw.service" "$(check_sudo) systemctl enable --now ufw.service" 'enabled'
+    assert $? "can't enable ufw.service"
+
+    # --force skips the question that ufw asks in an SSH session
+    action_run 'Turn on the firewall' "$(check_sudo) ufw --force enable" 'active'
+    assert $? "can't turn on ufw - if the kernel was just updated, reboot and rerun"
+
+    ## Print usage hints
+
+    local tips=(info 'to see the rules run: sudo ufw status verbose')
+    tips+=(info 'to see open ports and their rules run: sudo ufw show listening')
+    [ -n "$LOCAL_SUBNET" ] &&
+        tips+=(info "some ports are open only for ${LOCAL_SUBNET}, rerun this script if the home subnet changes")
+
+    printf_message_list "${tips[@]}"
+
+    return 0
+}
+
+
+main "$@"
